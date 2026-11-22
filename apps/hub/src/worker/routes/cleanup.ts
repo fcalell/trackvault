@@ -13,7 +13,6 @@ import {
 } from "@trackvault/core/rules";
 import { rules } from "../../schema/index.ts";
 import rulesJob from "../../server/jobs/rules.ts";
-import { db } from "../../server/lib/db.ts";
 import { rerunPreview } from "../../server/lib/preview-rerun.ts";
 import { enqueue } from "../../server/services/jobs.ts";
 import { jobViewSchema } from "../../shared/channels.ts";
@@ -136,30 +135,31 @@ function formOf(rule: Rule) {
 }
 
 export const cleanup = {
-	list: procedure({ auth: true, reads: ["rules"] }).query(() =>
-		db()
-			.select()
-			.from(rules)
-			.orderBy(asc(rules.position), asc(rules.name))
-			.all()
-			.map((row) => {
-				const rule = row.definition as Rule;
-				return {
-					id: row.id,
-					name: row.name,
-					enabled: row.enabled,
-					builtin: row.builtin,
-					summary: summaryOf(rule),
-					// What the Form shows when the rule is edited; null for a rule of
-					// several actions (a built-in), which can only be switched.
-					form: formOf(rule),
-				};
-			}),
+	list: procedure({ auth: true, reads: ["rules"] }).query(
+		({ context: { db } }) =>
+			db
+				.select()
+				.from(rules)
+				.orderBy(asc(rules.position), asc(rules.name))
+				.all()
+				.map((row) => {
+					const rule = row.definition as Rule;
+					return {
+						id: row.id,
+						name: row.name,
+						enabled: row.enabled,
+						builtin: row.builtin,
+						summary: summaryOf(rule),
+						// What the Form shows when the rule is edited; null for a rule of
+						// several actions (a built-in), which can only be switched.
+						form: formOf(rule),
+					};
+				}),
 	),
 
 	save: procedure({ auth: true, writes: ["rules", "previews", "jobs"] })
 		.input(ruleInput)
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const id = input.id ?? `rule.${randomUUID()}`;
 			const rule: Rule = {
 				id,
@@ -174,9 +174,8 @@ export const cleanup = {
 						error instanceof Error ? error.message : "The rule is not valid",
 				});
 			}
-			const database = db();
 			const existing = input.id
-				? database.select().from(rules).where(eq(rules.id, id)).get()
+				? db.select().from(rules).where(eq(rules.id, id)).get()
 				: undefined;
 			if (existing?.builtin)
 				throw new ApiError("BAD_REQUEST", {
@@ -184,13 +183,12 @@ export const cleanup = {
 				});
 			const position =
 				existing?.position ??
-				database
+				db
 					.select({ p: rules.position })
 					.from(rules)
 					.all()
 					.reduce((max, row) => Math.max(max, row.p), 0) + 1;
-			database
-				.insert(rules)
+			db.insert(rules)
 				.values({
 					id,
 					name: input.name,
@@ -205,40 +203,43 @@ export const cleanup = {
 					set: { name: input.name, definition: rule, updatedAt: new Date() },
 				})
 				.run();
-			rerunPreview(rulesJob, { mode: "preview" });
+			rerunPreview(db, rulesJob, { mode: "preview" });
 			return { id };
 		}),
 
 	toggle: procedure({ auth: true, writes: ["rules", "previews", "jobs"] })
 		.input(z.object({ id: z.string(), enabled: z.boolean() }))
-		.mutation(({ input }) => {
-			db()
-				.update(rules)
+		.mutation(({ input, context: { db } }) => {
+			db.update(rules)
 				.set({ enabled: input.enabled, updatedAt: new Date() })
 				.where(eq(rules.id, input.id))
 				.run();
-			rerunPreview(rulesJob, { mode: "preview" });
+			rerunPreview(db, rulesJob, { mode: "preview" });
 		}),
 
 	remove: procedure({ auth: true, writes: ["rules", "previews", "jobs"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(({ input }) => {
-			const row = db().select().from(rules).where(eq(rules.id, input.id)).get();
+		.mutation(({ input, context: { db } }) => {
+			const row = db.select().from(rules).where(eq(rules.id, input.id)).get();
 			if (row?.builtin)
 				throw new ApiError("BAD_REQUEST", {
 					message: "A built-in rule can only be switched off",
 				});
-			db().delete(rules).where(eq(rules.id, input.id)).run();
-			rerunPreview(rulesJob, { mode: "preview" });
+			db.delete(rules).where(eq(rules.id, input.id)).run();
+			rerunPreview(db, rulesJob, { mode: "preview" });
 		}),
 
 	// What the enabled rules would change across the library: a job that stores the
 	// rows for the screen to page through. Every change to the rules plans again.
 	preview: procedure({ auth: true, writes: ["previews", "jobs"] })
 		.output(jobViewSchema)
-		.mutation(() => rerunPreview(rulesJob, { mode: "preview" })),
+		.mutation(({ context: { db } }) =>
+			rerunPreview(db, rulesJob, { mode: "preview" }),
+		),
 
 	apply: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.output(jobViewSchema)
-		.mutation(() => enqueue(rulesJob, { mode: "apply" })),
+		.mutation(({ context: { db } }) =>
+			enqueue(db, rulesJob, { mode: "apply" }),
+		),
 };

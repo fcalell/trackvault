@@ -12,7 +12,7 @@ import {
 	tracks,
 } from "../../schema/index.ts";
 import unify from "../../server/jobs/unify.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { loadTaxonomies } from "../../server/lib/taxonomy.ts";
 import { logRemoved, newBatch } from "../../server/lib/taxonomy-log.ts";
 import { enqueue } from "../../server/services/jobs.ts";
@@ -23,9 +23,9 @@ const kind = z.enum(["artist", "label"]);
 const name = z.string().trim().min(1, "Enter a name").max(120);
 
 // A value as the library has it, with how many tracks carry it.
-async function distinct(field: (typeof FIELDS)[number]) {
+async function distinct(db: Db, field: (typeof FIELDS)[number]) {
 	const column = tracks[field];
-	return db()
+	return db
 		.select({ value: sql<string>`min(${column})`, count: count() })
 		.from(tracks)
 		.where(sql`${column} IS NOT NULL AND ${column} != ''`)
@@ -35,10 +35,10 @@ async function distinct(field: (typeof FIELDS)[number]) {
 }
 
 // How many tracks carry each value of a field, by the lower-cased value.
-function usage(field: (typeof FIELDS)[number]): Map<string, number> {
+function usage(db: Db, field: (typeof FIELDS)[number]): Map<string, number> {
 	const column = tracks[field];
 	return new Map(
-		db()
+		db
 			.select({ value: sql<string>`lower(${column})`, n: count() })
 			.from(tracks)
 			.where(sql`${column} IS NOT NULL AND ${column} != ''`)
@@ -53,14 +53,13 @@ export const genres = {
 	list: procedure({
 		auth: true,
 		reads: ["genres", "genreAliases", "tracks"],
-	}).query(() => {
-		const database = db();
-		const used = usage("genre");
+	}).query(({ context: { db } }) => {
+		const used = usage(db, "genre");
 		const aliases = new Map<
 			number,
 			Array<{ id: number; alias: string; tracks: number }>
 		>();
-		for (const row of database.select().from(genreAliases).all())
+		for (const row of db.select().from(genreAliases).all())
 			aliases.set(row.genreId, [
 				...(aliases.get(row.genreId) ?? []),
 				{
@@ -69,7 +68,7 @@ export const genres = {
 					tracks: used.get(row.alias.toLowerCase()) ?? 0,
 				},
 			]);
-		return database
+		return db
 			.select()
 			.from(genresTable)
 			.orderBy(sql`${genresTable.name} collate nocase`)
@@ -87,11 +86,11 @@ export const genres = {
 	unknown: procedure({
 		auth: true,
 		reads: ["genres", "genreAliases", "tracks"],
-	}).query(async () => {
-		const taxonomy = loadTaxonomies().genre;
+	}).query(async ({ context: { db } }) => {
+		const taxonomy = loadTaxonomies(db).genre;
 		const out: Array<{ value: string; count: number; suggestions: string[] }> =
 			[];
-		for (const row of await distinct("genre")) {
+		for (const row of await distinct(db, "genre")) {
 			const resolved = resolveName(row.value, taxonomy, { fuzzy: false });
 			if (resolved.name !== null) continue;
 			out.push({
@@ -106,8 +105,8 @@ export const genres = {
 
 	create: procedure({ auth: true, writes: ["genres"] })
 		.input(z.object({ name }))
-		.mutation(({ input }) => {
-			const row = db()
+		.mutation(({ input, context: { db } }) => {
+			const row = db
 				.insert(genresTable)
 				.values({ name: input.name, createdAt: new Date() })
 				.onConflictDoNothing()
@@ -124,8 +123,8 @@ export const genres = {
 		writes: ["genres", "genreAliases", "changes", "batches"],
 	})
 		.input(z.object({ id: z.number().int() }))
-		.mutation(({ input }) => {
-			db().transaction((tx) => {
+		.mutation(({ input, context: { db } }) => {
+			db.transaction((tx) => {
 				const genre = tx
 					.select()
 					.from(genresTable)
@@ -138,6 +137,7 @@ export const genres = {
 					.where(eq(genreAliases.genreId, genre.id))
 					.all();
 				logRemoved(
+					db,
 					tx,
 					newBatch(`Delete genre ${genre.name}`),
 					{
@@ -155,8 +155,8 @@ export const genres = {
 
 	addAlias: procedure({ auth: true, writes: ["genreAliases"] })
 		.input(z.object({ genreId: z.number().int(), alias: name }))
-		.mutation(({ input }) => {
-			const row = db()
+		.mutation(({ input, context: { db } }) => {
+			const row = db
 				.insert(genreAliases)
 				.values(input)
 				.onConflictDoNothing()
@@ -174,8 +174,8 @@ export const genres = {
 		writes: ["genreAliases", "changes", "batches"],
 	})
 		.input(z.object({ id: z.number().int() }))
-		.mutation(({ input }) => {
-			db().transaction((tx) => {
+		.mutation(({ input, context: { db } }) => {
+			db.transaction((tx) => {
 				const row = tx
 					.select({ alias: genreAliases.alias, canonical: genresTable.name })
 					.from(genreAliases)
@@ -184,6 +184,7 @@ export const genres = {
 					.get();
 				if (!row) return;
 				logRemoved(
+					db,
 					tx,
 					newBatch(`Remove the alias ${row.alias}`),
 					{ aliases: [["genre", row]] },
@@ -196,8 +197,8 @@ export const genres = {
 	// Maps one value to a genre (made when it is new).
 	mapOne: procedure({ auth: true, writes: ["genres", "genreAliases"] })
 		.input(z.object({ value: name, genre: name }))
-		.mutation(({ input }) =>
-			db().transaction((tx) => {
+		.mutation(({ input, context: { db } }) =>
+			db.transaction((tx) => {
 				tx.insert(genresTable)
 					.values({ name: input.genre, createdAt: new Date() })
 					.onConflictDoNothing()
@@ -230,8 +231,8 @@ export const genres = {
 					.max(500),
 			}),
 		)
-		.mutation(({ input }) =>
-			db().transaction((tx) => {
+		.mutation(({ input, context: { db } }) =>
+			db.transaction((tx) => {
 				let mapped = 0;
 				for (const item of input.items) {
 					const now = new Date();
@@ -266,10 +267,10 @@ const tableOf = (k: "artist" | "label") =>
 export const aliases = {
 	list: procedure({ auth: true, reads: ["artistAliases", "labelAliases"] })
 		.input(z.object({ kind }))
-		.query(({ input }) => {
+		.query(({ input, context: { db } }) => {
 			const table = tableOf(input.kind);
-			const used = usage(input.kind);
-			return db()
+			const used = usage(db, input.kind);
+			return db
 				.select()
 				.from(table)
 				.orderBy(sql`${table.canonical} collate nocase`, table.alias)
@@ -287,10 +288,10 @@ export const aliases = {
 		reads: ["tracks", "artistAliases", "labelAliases"],
 	})
 		.input(z.object({ kind }))
-		.query(async ({ input }) => {
-			const known = loadTaxonomies()[input.kind];
+		.query(async ({ input, context: { db } }) => {
+			const known = loadTaxonomies(db)[input.kind];
 			const groups = new Map<string, Array<{ value: string; count: number }>>();
-			for (const row of await distinct(input.kind)) {
+			for (const row of await distinct(db, input.kind)) {
 				const key = fold(row.value);
 				if (key === "") continue;
 				groups.set(key, [...(groups.get(key) ?? []), row]);
@@ -325,9 +326,9 @@ export const aliases = {
 					.max(500),
 			}),
 		)
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const table = tableOf(input.kind);
-			return db().transaction((tx) => {
+			return db.transaction((tx) => {
 				for (const item of input.items)
 					tx.insert(table)
 						.values(item)
@@ -342,9 +343,9 @@ export const aliases = {
 
 	add: procedure({ auth: true, writes: ["artistAliases", "labelAliases"] })
 		.input(z.object({ kind, alias: name, canonical: name }))
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const table = tableOf(input.kind);
-			const row = db()
+			const row = db
 				.insert(table)
 				.values({ alias: input.alias, canonical: input.canonical })
 				.onConflictDoNothing()
@@ -362,12 +363,13 @@ export const aliases = {
 		writes: ["artistAliases", "labelAliases", "changes", "batches"],
 	})
 		.input(z.object({ kind, id: z.number().int() }))
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const table = tableOf(input.kind);
-			db().transaction((tx) => {
+			db.transaction((tx) => {
 				const row = tx.select().from(table).where(eq(table.id, input.id)).get();
 				if (!row) return;
 				logRemoved(
+					db,
 					tx,
 					newBatch(`Remove the alias ${row.alias}`),
 					{
@@ -388,13 +390,13 @@ export const unifyTags = {
 	preview: procedure({ auth: true, writes: ["previews", "jobs"] })
 		.input(z.object({ fields: z.array(z.enum(FIELDS)).min(1) }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(unify, { mode: "preview", fields: input.fields }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, unify, { mode: "preview", fields: input.fields }),
 		),
 	apply: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.input(z.object({ fields: z.array(z.enum(FIELDS)).min(1) }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(unify, { mode: "apply", fields: input.fields }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, unify, { mode: "apply", fields: input.fields }),
 		),
 };

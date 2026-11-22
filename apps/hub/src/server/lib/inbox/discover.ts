@@ -1,7 +1,7 @@
 import { eq, inArray } from "@slotform/db/orm";
 import { sanitizeFilename } from "@trackvault/core/paths";
 import { devices, inboxItems } from "../../../schema/index.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import { walkInbox } from "./files.ts";
 import { type ItemRow, registerItem } from "./items.ts";
 import { SOULSEEK_DIR } from "./paths.ts";
@@ -37,16 +37,16 @@ function sourceOf(
 // is an item, a file replaced or rewritten starts over, a file taken away by hand
 // drops its item. Idempotent.
 export async function discoverInbox(
+	db: Db,
 	root: string,
 	signal?: AbortSignal,
 ): Promise<Discovered> {
 	const found = await walkInbox(root, signal);
-	const database = db();
 	const known = new Map<string, ItemRow>();
-	for (const row of database.select().from(inboxItems).all())
+	for (const row of db.select().from(inboxItems).all())
 		known.set(row.path, row);
 	const deviceFolders = new Set(
-		database
+		db
 			.select({ name: devices.name, id: devices.id })
 			.from(devices)
 			.all()
@@ -69,11 +69,10 @@ export async function discoverInbox(
 			}
 			if (TERMINAL.has(row.state)) {
 				// The same name came back as a new file.
-				database.delete(inboxItems).where(eq(inboxItems.id, row.id)).run();
+				db.delete(inboxItems).where(eq(inboxItems.id, row.id)).run();
 			} else {
 				// Rewritten while waiting: the pipeline starts over on the new bytes.
-				database
-					.update(inboxItems)
+				db.update(inboxItems)
 					.set({
 						state: "queued",
 						steps: {},
@@ -101,7 +100,7 @@ export async function discoverInbox(
 		}
 		const origin = sourceOf(file.path, deviceFolders);
 		if (
-			registerItem({
+			registerItem(db, {
 				path: file.path,
 				source: origin.source,
 				sourceRef: origin.ref,
@@ -123,8 +122,7 @@ export async function discoverInbox(
 		gone.push(row.id);
 	}
 	for (let i = 0; i < gone.length; i += 400)
-		database
-			.delete(inboxItems)
+		db.delete(inboxItems)
 			.where(inArray(inboxItems.id, gone.slice(i, i + 400)))
 			.run();
 	result.removed = gone.length;

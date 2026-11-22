@@ -20,7 +20,7 @@ import {
 	upload,
 } from "@trackvault/core/s3";
 import { offsiteObjects, offsiteUploads } from "../../../schema/index.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import { statement } from "../raw.ts";
 import type { SettingsRow } from "../settings.ts";
 import {
@@ -82,10 +82,10 @@ export const rk = (remote: Remote, name: string): string =>
 	remote.prefix ? `${remote.prefix}/${name}` : name;
 
 // Stores the state of a multipart upload in the database, so a restart continues it.
-function storeFor(key: string): UploadStore {
+function storeFor(db: Db, key: string): UploadStore {
 	return {
 		load() {
-			const row = db()
+			const row = db
 				.select()
 				.from(offsiteUploads)
 				.where(eq(offsiteUploads.key, key))
@@ -101,8 +101,7 @@ function storeFor(key: string): UploadStore {
 				: undefined;
 		},
 		save(state) {
-			db()
-				.insert(offsiteUploads)
+			db.insert(offsiteUploads)
 				.values({
 					key,
 					...state,
@@ -116,7 +115,7 @@ function storeFor(key: string): UploadStore {
 				.run();
 		},
 		clear() {
-			db().delete(offsiteUploads).where(eq(offsiteUploads.key, key)).run();
+			db.delete(offsiteUploads).where(eq(offsiteUploads.key, key)).run();
 		},
 	};
 }
@@ -131,12 +130,13 @@ interface PutOptions {
 // One object from a file: encrypted when the remote says so, a single PUT or a
 // multipart upload that continues where a stopped one left off.
 async function putFile(
+	db: Db,
 	remote: Remote,
 	key: string,
 	path: string,
 	options: PutOptions,
 ): Promise<number> {
-	const store = storeFor(key);
+	const store = storeFor(db, key);
 	const file = await FileSource.open(path);
 	try {
 		const saved = store.load();
@@ -164,6 +164,7 @@ export const dbKey = (remote: Remote, name: string): string =>
 // Sends a local backup that is not offsite yet (or was sent under the other
 // encryption choice); records it in the backup's sidecar.
 export async function uploadBackup(
+	db: Db,
 	remote: Remote,
 	backup: LocalBackup,
 	signal: AbortSignal,
@@ -172,7 +173,7 @@ export async function uploadBackup(
 	if (meta?.offsite && meta.offsite.encrypted === Boolean(remote.key))
 		return false;
 	const key = dbKey(remote, backup.name);
-	await putFile(remote, key, backup.path, {
+	await putFile(db, remote, key, backup.path, {
 		signal,
 		version: meta?.sha256 ?? String(backup.size),
 		meta: {
@@ -253,8 +254,9 @@ const extOf = (path: string): string => {
 };
 
 // One file per track that is on disk and has been hashed.
-export function libraryRows(): LibraryRow[] {
+export function libraryRows(db: Db): LibraryRow[] {
 	return statement(
+		db,
 		`SELECT t.audio_hash AS audioHash, f.path AS path, f.size AS size,
 		        f.mtime_ms AS mtimeMs, f.file_hash AS fileHash
 		   FROM files f JOIN tracks t ON t.id = f.track_id
@@ -298,14 +300,15 @@ const mb = (bytes: number): string =>
 // lost lists the bucket and reads the metadata of those present, so only files that
 // differ travel. Nothing in the bucket is ever deleted by this.
 export async function syncLibrary(
+	db: Db,
 	remote: Remote,
 	options: SyncOptions,
 ): Promise<SyncResult> {
 	const { signal } = options;
-	const rows = libraryRows();
+	const rows = libraryRows(db);
 	const encrypted = Boolean(remote.key);
 	const known = new Map(
-		db()
+		db
 			.select()
 			.from(offsiteObjects)
 			.all()
@@ -321,8 +324,7 @@ export async function syncLibrary(
 		present: [],
 	};
 	const record = (key: string, row: LibraryRow, size: number): void => {
-		db()
-			.insert(offsiteObjects)
+		db.insert(offsiteObjects)
 			.values({
 				key,
 				fileHash: row.fileHash,
@@ -420,7 +422,7 @@ export async function syncLibrary(
 				}
 				const key = rk(remote, objectKeyOf(row));
 				let last = 0;
-				const sent = await putFile(remote, key, path, {
+				const sent = await putFile(db, remote, key, path, {
 					signal,
 					version: row.fileHash,
 					meta: { filehash: row.fileHash, audiohash: row.audioHash },
@@ -504,8 +506,9 @@ export async function writeManifest(
 }
 
 // What the bucket's tables say is offsite, for the Backups place.
-export function offsiteTotals(): { files: number; bytes: number } {
+export function offsiteTotals(db: Db): { files: number; bytes: number } {
 	const row = statement(
+		db,
 		"SELECT count(*) AS files, coalesce(sum(size), 0) AS bytes FROM offsite_objects",
 	).get() as { files: number; bytes: number };
 	return row;

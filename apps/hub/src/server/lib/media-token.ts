@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { authSecret } from "./env.ts";
 
 // A signed, expiring address for a track's media (`/media/<id>?t=<token>`), so a player
 // that cannot send headers (a native audio player) streams without a cookie or a bearer
@@ -7,26 +8,22 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // and changing AUTH_SECRET voids every one.
 export const MEDIA_TOKEN_TTL_MS = 6 * 3600 * 1000;
 
-function secret(): string {
-	const value = process.env.AUTH_SECRET;
-	if (!value) throw new Error("AUTH_SECRET is not set");
-	return value;
-}
-
-const signature = (id: string, expires: number): string =>
-	createHmac("sha256", secret())
+const signature = (env: unknown, id: string, expires: number): string =>
+	createHmac("sha256", authSecret(env))
 		.update(`media\0${id}\0${expires}`)
 		.digest("base64url");
 
 export function mintMediaToken(
+	env: unknown,
 	id: string,
 	now = Date.now(),
 ): { token: string; expiresAt: number } {
 	const expiresAt = now + MEDIA_TOKEN_TTL_MS;
-	return { token: `${expiresAt}.${signature(id, expiresAt)}`, expiresAt };
+	return { token: `${expiresAt}.${signature(env, id, expiresAt)}`, expiresAt };
 }
 
 export function verifyMediaToken(
+	env: unknown,
 	id: string,
 	token: string | null,
 	now = Date.now(),
@@ -37,6 +34,6 @@ export function verifyMediaToken(
 	const expires = Number(token.slice(0, dot));
 	if (!Number.isSafeInteger(expires) || expires < now) return false;
 	const given = Buffer.from(token.slice(dot + 1));
-	const wanted = Buffer.from(signature(id, expires));
+	const wanted = Buffer.from(signature(env, id, expires));
 	return given.length === wanted.length && timingSafeEqual(given, wanted);
 }

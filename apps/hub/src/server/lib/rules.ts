@@ -7,15 +7,14 @@ import {
 	type RuleTrack,
 } from "@trackvault/core/rules";
 import { rules } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import type { TagKey, TagValues, TrackRow } from "./track-fields.ts";
 
 // The built-in rules of core, as rows the owner can switch on (never overwritten
 // once present, so an edit or a switch survives a restart).
-export function ensureRules(): void {
-	const database = db();
+export function ensureRules(db: Db): void {
 	const have = new Set(
-		database
+		db
 			.select({ id: rules.id })
 			.from(rules)
 			.all()
@@ -24,8 +23,7 @@ export function ensureRules(): void {
 	const now = new Date();
 	BUILTIN_RULES.forEach((rule, position) => {
 		if (have.has(rule.id)) return;
-		database
-			.insert(rules)
+		db.insert(rules)
 			.values({
 				id: rule.id,
 				name: rule.name,
@@ -40,8 +38,8 @@ export function ensureRules(): void {
 }
 
 // The rules to run, enabled ones in order (or the ones named).
-export function activeRules(ids?: readonly string[]): Rule[] {
-	const rows = db().select().from(rules).orderBy(asc(rules.position)).all();
+export function activeRules(db: Db, ids?: readonly string[]): Rule[] {
+	const rows = db.select().from(rules).orderBy(asc(rules.position)).all();
 	return rows
 		.filter((row) => (ids ? ids.includes(row.id) : row.enabled))
 		.map((row) => ({
@@ -51,8 +49,8 @@ export function activeRules(ids?: readonly string[]): Rule[] {
 		}));
 }
 
-export function ruleOf(id: string) {
-	return db().select().from(rules).where(eq(rules.id, id)).get();
+export function ruleOf(db: Db, id: string) {
+	return db.select().from(rules).where(eq(rules.id, id)).get();
 }
 
 // What a rule reads of a track.

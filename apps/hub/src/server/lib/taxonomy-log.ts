@@ -8,7 +8,7 @@ import {
 	labelAliases,
 } from "../../schema/index.ts";
 import { type BatchInfo, ensureBatch } from "./changes.ts";
-import type { Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { inserter } from "./raw.ts";
 
 export type AliasKind = "genre" | "artist" | "label";
@@ -32,6 +32,7 @@ export function newBatch(label: string): BatchInfo {
 
 // Logs what a deletion removed as one batch, so the history shows it and undoes it.
 export function logRemoved(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	removed: { genre?: string; aliases: Array<[AliasKind, AliasValue]> },
@@ -39,7 +40,7 @@ export function logRemoved(
 ): void {
 	let logged = 0;
 	if (removed.genre !== undefined) {
-		insertChange({
+		insertChange(db, {
 			entity: GENRE_ENTITY,
 			entityId: removed.genre,
 			field: "genre",
@@ -52,7 +53,7 @@ export function logRemoved(
 		logged++;
 	}
 	for (const [kind, value] of removed.aliases) {
-		insertChange({
+		insertChange(db, {
 			entity: ALIAS_ENTITY,
 			entityId: kind,
 			field: "alias",

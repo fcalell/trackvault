@@ -13,7 +13,6 @@ import {
 	tracks as tracksTable,
 } from "../../schema/index.ts";
 import tagWrite from "../../server/jobs/tag-write.ts";
-import { db } from "../../server/lib/db.ts";
 import {
 	facetsOf,
 	libraryQuery,
@@ -51,35 +50,35 @@ export const tracks = {
 		reads: ["tracks"],
 	})
 		.input(libraryQuery)
-		.query(({ input }) => {
-			const version = readSettings().libraryVersion;
-			return listPage(db(), input, version);
+		.query(({ input, context: { db } }) => {
+			const version = readSettings(db).libraryVersion;
+			return listPage(db, input, version);
 		}),
 
 	// Counts for the filter pickers, cached by library version.
-	facets: procedure({ auth: true, reads: ["tracks"] }).query(() =>
-		facetsOf(db(), readSettings().libraryVersion),
+	facets: procedure({ auth: true, reads: ["tracks"] }).query(
+		({ context: { db } }) => facetsOf(db, readSettings(db).libraryVersion),
 	),
 
 	// The full record of one track.
 	get: procedure({ auth: true, reads: ["tracks"] })
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) => {
-			const row = db()
+		.query(({ input, context: { db, env } }) => {
+			const row = db
 				.select()
 				.from(tracksTable)
 				.where(eq(tracksTable.id, input.id))
 				.get();
 			if (!row) throw new ApiError("NOT_FOUND");
 			// `peaks`: the waveform is drawn (`/media/<id>/peaks` answers).
-			const analysis = db()
+			const analysis = db
 				.select()
 				.from(analysisResults)
 				.where(eq(analysisResults.trackId, row.id))
 				.get();
 			return {
 				...row,
-				peaks: hasPeaks(row.id),
+				peaks: hasPeaks(env, row.id),
 				// What the audio analysis measured, with how sure it is (percent).
 				analysis: analysis
 					? {
@@ -105,9 +104,8 @@ export const tracks = {
 		reads: ["dupeGroups", "dupeMembers", "tracks"],
 	})
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) => {
-			const database = db();
-			const groups = database
+		.query(({ input, context: { db } }) => {
+			const groups = db
 				.select({
 					id: dupeGroups.id,
 					reason: dupeGroups.reason,
@@ -121,7 +119,7 @@ export const tracks = {
 				.all();
 			if (groups.length === 0) return [];
 			const why = new Map(groups.map((group) => [group.id, group]));
-			return database
+			return db
 				.select({
 					groupId: dupeMembers.groupId,
 					id: tracksTable.id,
@@ -150,8 +148,8 @@ export const tracks = {
 	// belongs to (undone in History).
 	history: procedure({ auth: true, reads: ["changes", "batches"] })
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) =>
-			db()
+		.query(({ input, context: { db } }) =>
+			db
 				.select({
 					seq: changes.seq,
 					field: changes.field,
@@ -183,9 +181,8 @@ export const tracks = {
 	update: procedure({ auth: true, writes: ["tracks"] })
 		.input(edit)
 		.output(z.object({ batch: z.string().nullable() }))
-		.mutation(({ input }) => {
-			const database = db();
-			const before = database
+		.mutation(({ input, context: { db } }) => {
+			const before = db
 				.select()
 				.from(tracksTable)
 				.where(eq(tracksTable.id, input.id))
@@ -209,12 +206,15 @@ export const tracks = {
 				remixer: wanted.remixer !== undefined ? merged.remixer : before.remixer,
 			});
 			const next = { ...merged, ...derived };
-			const issues = issuesAfterEdit(next, readSettings().lowBitrateThreshold);
+			const issues = issuesAfterEdit(
+				next,
+				readSettings(db).lowBitrateThreshold,
+			);
 			const batchId = randomUUID();
 			const now = new Date();
 
-			const version = database.transaction((tx) => {
-				const version = bumpVersion(tx);
+			const version = db.transaction((tx) => {
+				const version = bumpVersion(db, tx);
 				tx.update(tracksTable)
 					.set({ ...wanted, ...derived, issues, updatedAt: now, version })
 					.where(eq(tracksTable.id, input.id))
@@ -248,7 +248,7 @@ export const tracks = {
 			const patch: TagPatch = {};
 			for (const edit of edits)
 				Object.assign(patch, { [edit.field]: edit.after });
-			enqueue(tagWrite, { items: [{ trackId: input.id, patch }] });
+			enqueue(db, tagWrite, { items: [{ trackId: input.id, patch }] });
 			notifyChanged([input.id], version);
 			return { batch: batchId };
 		}),

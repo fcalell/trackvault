@@ -4,15 +4,22 @@
 // synthetic 50k-track collection (split into parts of 1000 as the agent does), a small
 // second import, then the export stream. The synthetic install is built from the core
 // sync types. It writes into the database it is given: use a scratch copy.
+
 import { performance } from "node:perf_hooks";
+import { createClient } from "@slotform/db/sqlite";
 import { type ImportBatch, splitImportBatch } from "@trackvault/core/sync";
+import * as schema from "../src/schema/index.ts";
 import { applyPatches } from "../src/server/lib/changes.ts";
-import { db } from "../src/server/lib/db.ts";
+import { dbFile } from "../src/server/lib/env.ts";
 import { addMembers, createNode } from "../src/server/lib/playlists.ts";
+import { client } from "../src/server/lib/raw.ts";
 import { registerDevice } from "../src/server/lib/sync/devices.ts";
 import { manifestPage } from "../src/server/lib/sync/manifest.ts";
 import { ackExport, exportPage } from "../src/server/lib/sync/rb-export.ts";
 import { importPart } from "../src/server/lib/sync/rb-import.ts";
+
+const env = process.env;
+const db = createClient(dbFile(env), schema);
 
 const DEVICE = "bench-device";
 const ms = (from: number): number => Math.round(performance.now() - from);
@@ -29,16 +36,14 @@ interface Row {
 	rating: number;
 	colour: string | null;
 }
-const rows = (
-	db() as unknown as { $client: { prepare(sql: string): { all(): Row[] } } }
-).$client
+const rows = client(db)
 	.prepare(
 		"SELECT id, genre, title, artist, remixer, album, label, year, comment, rating, colour FROM tracks ORDER BY seq",
 	)
-	.all();
+	.all() as Row[];
 console.log(`library: ${rows.length} tracks`);
 
-registerDevice(DEVICE, {
+registerDevice(db, DEVICE, {
 	protocol: 1,
 	agentVersion: "bench",
 	name: "Bench Mac",
@@ -72,7 +77,7 @@ registerDevice(DEVICE, {
 	const started = performance.now();
 	for (;;) {
 		const at = performance.now();
-		const page = manifestPage(cursor, 1000);
+		const page = manifestPage(db, cursor, 1000);
 		worst = Math.max(worst, ms(at));
 		pages++;
 		entries += page.upserts.length + page.deletes.length;
@@ -83,7 +88,7 @@ registerDevice(DEVICE, {
 		`manifest: ${pages} pages, ${entries} entries in ${ms(started)} ms (avg ${Math.round(ms(started) / pages)} ms/page, worst ${worst} ms)`,
 	);
 	const at = performance.now();
-	const empty = manifestPage(cursor, 1000);
+	const empty = manifestPage(db, cursor, 1000);
 	console.log(
 		`manifest at head: ${ms(at)} ms (${empty.upserts.length} entries)`,
 	);
@@ -190,7 +195,7 @@ const full: ImportBatch = {
 	const started = performance.now();
 	for (const part of parts) {
 		const at = performance.now();
-		const result = importPart(DEVICE, part);
+		const result = importPart(db, DEVICE, part);
 		worst = Math.max(worst, ms(at));
 		conflicts += result.conflicts.length;
 	}
@@ -199,7 +204,7 @@ const full: ImportBatch = {
 	);
 	// A repeat of a part answers the stored result.
 	const again = performance.now();
-	importPart(DEVICE, parts[3] as ImportBatch);
+	importPart(db, DEVICE, parts[3] as ImportBatch);
 	console.log(`repeated part: ${ms(again)} ms`);
 }
 
@@ -229,7 +234,7 @@ const full: ImportBatch = {
 		plays: [],
 	};
 	const at = performance.now();
-	const result = importPart(DEVICE, second);
+	const result = importPart(db, DEVICE, second);
 	console.log(
 		`second import (1000 changed fields): ${ms(at)} ms, ${result.conflicts.length} conflicts`,
 	);
@@ -238,16 +243,18 @@ const full: ImportBatch = {
 // -- export ------------------------------------------------------------------------
 {
 	// The hub changes: a playlist, a tag edit, a new member.
-	const folder = db().transaction((tx) =>
+	const folder = db.transaction((tx) =>
 		createNode(
+			db,
 			tx,
 			{ batchId: "bench-ui", origin: "ui", label: "Bench" },
 			{ parentId: null, kind: "manual", name: "From the hub" },
 			new Date(),
 		),
 	);
-	db().transaction((tx) =>
+	db.transaction((tx) =>
 		addMembers(
+			db,
 			tx,
 			{ batchId: "bench-ui", origin: "ui", label: "Bench" },
 			folder.id,
@@ -256,6 +263,7 @@ const full: ImportBatch = {
 		),
 	);
 	applyPatches(
+		db,
 		rows
 			.slice(2000, 2500)
 			.map((row) => ({ id: row.id, patch: { genre: "House" } })),
@@ -268,7 +276,7 @@ const full: ImportBatch = {
 	const started = performance.now();
 	for (;;) {
 		const at = performance.now();
-		const page = exportPage(DEVICE, { cursor, limit: 500, base: null });
+		const page = exportPage(db, DEVICE, { cursor, limit: 500, base: null });
 		pages++;
 		for (const change of page.changes)
 			kinds[change.kind] = (kinds[change.kind] ?? 0) + 1;
@@ -284,7 +292,7 @@ const full: ImportBatch = {
 		`export from nothing: ${pages} pages, ${changes} changes in ${ms(started)} ms`,
 		kinds,
 	);
-	ackExport(DEVICE, {
+	ackExport(db, DEVICE, {
 		cursor: cursor as string,
 		base: { id: "bench-base", version: 3 },
 		applied: changes,
@@ -304,11 +312,12 @@ const full: ImportBatch = {
 		},
 	});
 	const at = performance.now();
-	const idle = exportPage(DEVICE, { cursor, limit: 500, base: null });
+	const idle = exportPage(db, DEVICE, { cursor, limit: 500, base: null });
 	console.log(
 		`export when nothing is waiting: ${ms(at)} ms (${idle.changes.length} changes, pending ${idle.pending})`,
 	);
 	applyPatches(
+		db,
 		[{ id: (rows[10] as { id: string }).id, patch: { genre: "Techno" } }],
 		{
 			batchId: "bench-ui-3",
@@ -316,7 +325,7 @@ const full: ImportBatch = {
 			label: "Bench edit",
 		},
 	);
-	const after = exportPage(DEVICE, { cursor, limit: 500, base: null });
+	const after = exportPage(db, DEVICE, { cursor, limit: 500, base: null });
 	console.log(
 		`export after one tag edit: ${after.changes.map((c) => c.kind).join(",")}`,
 	);

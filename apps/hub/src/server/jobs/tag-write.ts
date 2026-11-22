@@ -16,14 +16,14 @@ export type TagWriteResult = WriteResult;
 export default defineJob<TagWritePayload, TagWriteResult>({
 	kind: "tag-write",
 	concurrency: 2,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		const result: TagWriteResult = { written: 0, failed: 0, errors: [] };
 		const total = payload.items.length;
 		for (const [index, item] of payload.items.entries()) {
 			signal.throwIfAborted();
-			await writeTrackFiles(root, item.trackId, item.patch, result);
+			await writeTrackFiles(db, root, item.trackId, item.patch, result);
 			progress(index + 1, total, "Writing tags");
 		}
 		progress(

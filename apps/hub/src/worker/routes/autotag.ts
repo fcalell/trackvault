@@ -9,7 +9,7 @@ import {
 } from "../../schema/index.ts";
 import autotagApply from "../../server/jobs/autotag-apply.ts";
 import { buildProviders, PROVIDER_LABELS } from "../../server/lib/autotag.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import { enqueue } from "../../server/services/jobs.ts";
 import { jobViewSchema } from "../../shared/channels.ts";
@@ -80,9 +80,9 @@ const settingsView = z.object({
 	ready: z.array(z.string()),
 });
 
-function settingsOf() {
-	const s = readSettings();
-	const set = buildProviders(s);
+function settingsOf(db: Db) {
+	const s = readSettings(db);
+	const set = buildProviders(db, s);
 	return {
 		autotagMusicbrainz: s.autotagMusicbrainz,
 		autotagMusicbrainzAgent: s.autotagMusicbrainzAgent,
@@ -116,14 +116,14 @@ const percent = (max = 100) =>
 const secret = z.string().trim().nullable().optional();
 const orNull = (v: string): string | null => (v === "" ? null : v);
 
-function queued() {
-	return enqueue(autotagApply, {}, { reuse: () => true });
+function queued(db: Db) {
+	return enqueue(db, autotagApply, {}, { reuse: () => true });
 }
 
 export const autotag = {
 	settings: procedure({ auth: true, reads: ["settings"] })
 		.output(settingsView)
-		.query(() => settingsOf()),
+		.query(({ context: { db } }) => settingsOf(db)),
 
 	updateSettings: procedure({ auth: true, writes: ["settings"] })
 		.input(
@@ -153,8 +153,8 @@ export const autotag = {
 			}),
 		)
 		.output(settingsView)
-		.mutation(({ input }) => {
-			readSettings();
+		.mutation(({ input, context: { db } }) => {
+			readSettings(db);
 			const set: Record<string, unknown> = {};
 			for (const [key, value] of Object.entries(input)) {
 				if (value === undefined) continue;
@@ -162,12 +162,11 @@ export const autotag = {
 					set[key] = orNull(value);
 				} else set[key] = value;
 			}
-			db()
-				.update(settingsTable)
+			db.update(settingsTable)
 				.set({ ...set, updatedAt: new Date() })
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return settingsOf();
+			return settingsOf(db);
 		}),
 
 	// How many tracks each state holds.
@@ -180,9 +179,9 @@ export const autotag = {
 				stale: z.number(),
 			}),
 		)
-		.query(() => {
+		.query(({ context: { db } }) => {
 			const tracksIn = (state: Query["state"]): number =>
-				db()
+				db
 					.select({ n: sql<number>`count(distinct ${proposals.trackId})` })
 					.from(proposals)
 					.where(viewWhere({ state }))
@@ -203,10 +202,9 @@ export const autotag = {
 		reads: ["proposals", "tracks"],
 	})
 		.input(query)
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const where = viewWhere(input);
-			const page = database
+			const page = db
 				.select({ trackId: proposals.trackId })
 				.from(proposals)
 				.where(where)
@@ -220,7 +218,7 @@ export const autotag = {
 				.all()
 				.map((row) => row.trackId);
 			const rows = page.length
-				? database
+				? db
 						.select({
 							id: proposals.id,
 							trackId: proposals.trackId,
@@ -268,7 +266,7 @@ export const autotag = {
 					: [];
 			});
 			const total =
-				database
+				db
 					.select({ n: sql<number>`count(distinct ${proposals.trackId})` })
 					.from(proposals)
 					.where(where)
@@ -280,22 +278,20 @@ export const autotag = {
 	accept: procedure({ auth: true, writes: ["proposals", "jobs"] })
 		.input(choice)
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			db()
-				.update(proposals)
+		.mutation(({ input, context: { db } }) => {
+			db.update(proposals)
 				.set({ state: "accepted" })
 				.where(pendingWhere(input))
 				.run();
-			return queued();
+			return queued(db);
 		}),
 
 	// Accepts every waiting proposal at or above the confidence (percent).
 	acceptAbove: procedure({ auth: true, writes: ["proposals", "jobs"] })
 		.input(z.object({ confidence: percent() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			db()
-				.update(proposals)
+		.mutation(({ input, context: { db } }) => {
+			db.update(proposals)
 				.set({ state: "accepted" })
 				.where(
 					and(
@@ -304,14 +300,14 @@ export const autotag = {
 					),
 				)
 				.run();
-			return queued();
+			return queued(db);
 		}),
 
 	reject: procedure({ auth: true, writes: ["proposals"] })
 		.input(choice)
 		.output(z.object({ rejected: z.number() }))
-		.mutation(({ input }) => {
-			const r = db()
+		.mutation(({ input, context: { db } }) => {
+			const r = db
 				.update(proposals)
 				.set({ state: "rejected" })
 				.where(pendingWhere(input))

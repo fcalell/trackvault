@@ -5,7 +5,7 @@ import { and, count, desc, eq, inArray, sql } from "@slotform/db/orm";
 import { batches, files, tracks } from "../../schema/index.ts";
 import purge from "../../server/jobs/purge.ts";
 import restore from "../../server/jobs/restore.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { QUARANTINE_DIR } from "../../server/lib/quarantine.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import { enqueue } from "../../server/services/jobs.ts";
@@ -31,8 +31,8 @@ const batchOf = (path: string): string | null =>
 		? (path.slice(QUARANTINE_DIR.length + 1).split("/")[0] ?? null)
 		: null;
 
-const idsOf = (input: z.infer<typeof chosen>): number[] =>
-	db()
+const idsOf = (db: Db, input: z.infer<typeof chosen>): number[] =>
+	db
 		.select({ id: files.id })
 		.from(files)
 		.where(heldWhere(input))
@@ -49,10 +49,9 @@ export const quarantine = {
 		reads: ["files", "batches"],
 	})
 		.input(z.object({}))
-		.query(({ input }) => {
-			const database = db();
-			const days = readSettings().quarantineDays;
-			const rows = database
+		.query(({ input, context: { db } }) => {
+			const days = readSettings(db).quarantineDays;
+			const rows = db
 				.select({
 					id: files.id,
 					path: files.path,
@@ -74,7 +73,7 @@ export const quarantine = {
 			];
 			const reasons = new Map(
 				batchIds.length
-					? database
+					? db
 							.select({ id: batches.id, label: batches.label })
 							.from(batches)
 							.where(inArray(batches.id, batchIds))
@@ -105,15 +104,15 @@ export const quarantine = {
 				};
 			});
 			const total =
-				database.select({ n: count() }).from(files).where(held).get()?.n ?? 0;
+				db.select({ n: count() }).from(files).where(held).get()?.n ?? 0;
 			return { data, total, offset: input.offset };
 		}),
 
 	// How many files a choice names and how much disk they hold: what a purge confirm says.
 	size: procedure({ auth: true, reads: ["files"] })
 		.input(chosen)
-		.query(({ input }) => {
-			const row = db()
+		.query(({ input, context: { db } }) => {
+			const row = db
 				.select({
 					files: count(),
 					bytes: sql<number>`coalesce(sum(${files.size}), 0)`,
@@ -127,11 +126,15 @@ export const quarantine = {
 	restore: procedure({ auth: true, writes: ["files", "tracks", "jobs"] })
 		.input(chosen)
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(restore, { fileIds: idsOf(input) })),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, restore, { fileIds: idsOf(db, input) }),
+		),
 
 	// Deletes for good the files named.
 	purge: procedure({ auth: true, writes: ["files", "tracks", "jobs"] })
 		.input(chosen)
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(purge, { fileIds: idsOf(input) })),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, purge, { fileIds: idsOf(db, input) }),
+		),
 };

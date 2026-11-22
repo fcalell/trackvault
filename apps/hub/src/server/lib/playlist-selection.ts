@@ -3,7 +3,7 @@ import { z } from "@slotform/api/schema";
 import { and, notInArray, sql } from "@slotform/db/orm";
 import { playlistTracks, tracks } from "../../schema/index.ts";
 import type { StoredSmart } from "../../shared/playlists.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { type LibraryQuery, libraryQuery } from "./library-query.ts";
 import { getPlaylist, isSmart, smartWhere } from "./playlists.ts";
 import { selectedIds } from "./selection.ts";
@@ -17,22 +17,21 @@ export type PlaylistSource = z.infer<typeof playlistSource>;
 export type PlaylistSelection = Selector<PlaylistSource>;
 
 // The ids a selection names, in the order a person sees them (a playlist's own order).
-export function selectionIds(selection: PlaylistSelection): string[] {
+export function selectionIds(db: Db, selection: PlaylistSelection): string[] {
 	if ("ids" in selection) return selection.ids;
 	const { playlistId, ...rest } = selection.query;
 	if (playlistId === undefined)
-		return selectedIds({ ...selection, query: rest as LibraryQuery });
-	const playlist = getPlaylist(playlistId);
+		return selectedIds(db, { ...selection, query: rest as LibraryQuery });
+	const playlist = getPlaylist(db, playlistId);
 	if (!playlist || playlist.kind === "folder") return [];
 	const except =
 		selection.except.length > 0
 			? notInArray(tracks.id, selection.except)
 			: undefined;
-	const database = db();
 	if (playlist.kind === "smart") {
 		const def = isSmart(playlist.rule) ? (playlist.rule as StoredSmart) : null;
 		if (!def) return [];
-		return database
+		return db
 			.select({ id: tracks.id })
 			.from(tracks)
 			.where(and(smartWhere(def), except))
@@ -40,7 +39,7 @@ export function selectionIds(selection: PlaylistSelection): string[] {
 			.all()
 			.map((row) => row.id);
 	}
-	return database
+	return db
 		.select({ id: playlistTracks.trackId })
 		.from(playlistTracks)
 		.innerJoin(tracks, sql`${tracks.id} = ${playlistTracks.trackId}`)

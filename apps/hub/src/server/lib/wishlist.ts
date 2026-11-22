@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, lte, or } from "@slotform/db/orm";
 import { fold } from "@trackvault/core/normalize";
 import type { NewWant } from "@trackvault/core/wishlist";
 import { wishlist } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 
 export type WantRow = typeof wishlist.$inferSelect;
 
@@ -21,15 +21,15 @@ export interface AddOptions {
 
 // Adds wants the wishlist lacks; a want already there is left as it is (and counted).
 export function addWants(
+	db: Db,
 	wants: readonly NewWant[],
 	options: AddOptions = {},
 ): { added: number; existing: number; ids: number[] } {
-	const database = db();
 	const now = new Date();
 	let added = 0;
 	let existing = 0;
 	const ids: number[] = [];
-	database.transaction((tx) => {
+	db.transaction((tx) => {
 		for (const want of wants) {
 			const row = tx
 				.insert(wishlist)
@@ -63,8 +63,8 @@ export function addWants(
 }
 
 // Wants whose next search is due, oldest due first.
-export function dueWants(limit: number, now = new Date()): WantRow[] {
-	return db()
+export function dueWants(db: Db, limit: number, now = new Date()): WantRow[] {
+	return db
 		.select()
 		.from(wishlist)
 		.where(
@@ -79,12 +79,12 @@ export function dueWants(limit: number, now = new Date()): WantRow[] {
 }
 
 export function setStatus(
+	db: Db,
 	id: number,
 	status: WantRow["status"],
 	extra: Partial<WantRow> = {},
 ): void {
-	db()
-		.update(wishlist)
+	db.update(wishlist)
 		.set({ status, ...extra, updatedAt: new Date() })
 		.where(eq(wishlist.id, id))
 		.run();

@@ -3,6 +3,7 @@ import { realpath, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { isUnderRoot, safeJoin } from "@trackvault/core/paths";
 import { FILE_HEADERS } from "@trackvault/core/sync";
+import type { Db } from "../db.ts";
 import { parseRange } from "../range.ts";
 import { statement } from "../raw.ts";
 import { readSettings } from "../settings.ts";
@@ -12,14 +13,16 @@ import { SyncError } from "./http.ts";
 // named by its `fileHash` as ETag. `If-Range` with a stale hash answers the whole current
 // file; `?fileHash=` that is no longer current answers 409 `file-changed`.
 export async function serveFile(
+	db: Db,
 	request: Request,
 	trackId: string,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	const root = readSettings().libraryRoot;
+	const root = readSettings(db).libraryRoot;
 	if (!root)
 		throw new SyncError("busy", "The library folder is not set", undefined, 60);
 	const row = statement(
+		db,
 		`SELECT f.path AS path, f.file_hash AS hash, t.audio_hash AS audio
 		 FROM files f JOIN tracks t ON t.id = f.track_id
 		 WHERE f.track_id = @id AND f.state = 'ok' AND (t.issues & 2048) = 0

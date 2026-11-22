@@ -14,20 +14,28 @@ const EVERY_MS = 6 * 3600 * 1000;
 // previews.
 export default defineService({
 	name: "housekeeping",
-	start() {
-		ensureGenres();
-		ensureRules();
+	async start({ jobContext }) {
+		const { db } = await jobContext();
+		ensureGenres(db);
+		ensureRules(db);
 	},
 	// The purge is a job, so it waits for the runner: every service has started.
-	ready() {
-		const tidy = (): void => {
-			purgeOldPreviews();
-			purgeProviderCache();
-			const days = readSettings().quarantineDays;
-			if (days > 0)
-				enqueue(purge, { olderThanDays: days }, { reuse: () => true });
+	async ready({ log, jobContext }) {
+		const tidy = async (): Promise<void> => {
+			try {
+				const { db } = await jobContext();
+				purgeOldPreviews(db);
+				purgeProviderCache(db);
+				const days = readSettings(db).quarantineDays;
+				if (days > 0)
+					enqueue(db, purge, { olderThanDays: days }, { reuse: () => true });
+			} catch (error) {
+				log.error(
+					`housekeeping: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
 		};
-		tidy();
+		await tidy();
 		const timer = setInterval(tidy, EVERY_MS);
 		return () => clearInterval(timer);
 	},

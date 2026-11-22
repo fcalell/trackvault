@@ -3,7 +3,6 @@ import { dirname } from "node:path";
 import { eq, min } from "@slotform/db/orm";
 import { safeJoin } from "@trackvault/core/paths";
 import { files } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { computePeaks, hasFfmpeg, hasPeaks, peaksPath } from "../lib/peaks.ts";
 import { readSettings } from "../lib/settings.ts";
@@ -26,8 +25,8 @@ export default defineJob<PeaksPayload, PeaksResult>({
 	kind: "peaks",
 	concurrency: 1,
 	maxAttempts: 5,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, env, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		if (!hasFfmpeg()) {
 			progress(0, 0, "Waveforms need ffmpeg on the hub's PATH");
@@ -39,7 +38,7 @@ export default defineJob<PeaksPayload, PeaksResult>({
 		const tried = new Set<string>();
 		for (;;) {
 			// The first file of each track that is on disk.
-			const rows = db()
+			const rows = db
 				.select({ trackId: files.trackId, path: min(files.path) })
 				.from(files)
 				.where(eq(files.state, "ok"))
@@ -51,7 +50,7 @@ export default defineJob<PeaksPayload, PeaksResult>({
 					row.path !== null &&
 					!tried.has(row.trackId) &&
 					(!wanted || wanted.has(row.trackId)) &&
-					!hasPeaks(row.trackId),
+					!hasPeaks(env, row.trackId),
 			);
 			if (todo.length === 0) break;
 			const base = tried.size;
@@ -60,7 +59,7 @@ export default defineJob<PeaksPayload, PeaksResult>({
 				signal.throwIfAborted();
 				const id = row.trackId as string;
 				tried.add(id);
-				const target = peaksPath(id);
+				const target = peaksPath(env, id);
 				try {
 					const peaks = await computePeaks(
 						safeJoin(root, row.path as string),

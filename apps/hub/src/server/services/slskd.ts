@@ -1,6 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, inArray } from "@slotform/db/orm";
+import type { ServiceContext } from "@slotform/node/server";
 import { defineService } from "@slotform/node/server";
 import { safeJoin, sanitizeFilename } from "@trackvault/core/paths";
 import {
@@ -10,7 +11,7 @@ import {
 } from "@trackvault/core/slskd";
 import { downloads, wishlist } from "../../schema/index.ts";
 import { transfersChannel } from "../../shared/channels.ts";
-import { db } from "../lib/db.ts";
+import type { Db } from "../lib/db.ts";
 import { moveAcross } from "../lib/inbox/files.ts";
 import { registerItem } from "../lib/inbox/items.ts";
 import { INBOX_DIR, SOULSEEK_DIR } from "../lib/inbox/paths.ts";
@@ -94,16 +95,14 @@ async function locate(dir: string, row: DownloadRow): Promise<string | null> {
 	return search(dir, 3);
 }
 
-function fail(row: DownloadRow, message: string): void {
-	db()
-		.update(downloads)
+function fail(db: Db, row: DownloadRow, message: string): void {
+	db.update(downloads)
 		.set({ state: "failed", error: message, updatedAt: new Date() })
 		.where(eq(downloads.id, row.id))
 		.run();
-	announceTransfer(row.id);
+	announceTransfer(db, row.id);
 	if (row.wantId !== null)
-		db()
-			.update(wishlist)
+		db.update(wishlist)
 			.set({ status: "wanted", updatedAt: new Date() })
 			.where(
 				and(eq(wishlist.id, row.wantId), eq(wishlist.status, "downloading")),
@@ -113,19 +112,20 @@ function fail(row: DownloadRow, message: string): void {
 
 // A finished download moves into `Inbox/Soulseek/<peer>/` and becomes an inbox item.
 async function importDownload(
+	db: Db,
 	client: SlskdClient,
 	row: DownloadRow,
 ): Promise<void> {
-	const root = readSettings().libraryRoot;
+	const root = readSettings(db).libraryRoot;
 	if (!root) return;
-	const dir = await downloadsDir(client);
+	const dir = await downloadsDir(db, client);
 	if (!dir) {
-		fail(row, "slskd's downloads folder is unknown: set it in Settings");
+		fail(db, row, "slskd's downloads folder is unknown: set it in Settings");
 		return;
 	}
 	const from = await locate(dir, row);
 	if (!from) {
-		fail(row, `The downloaded file was not found under ${dir}`);
+		fail(db, row, `The downloaded file was not found under ${dir}`);
 		return;
 	}
 	const relative = [
@@ -136,7 +136,7 @@ async function importDownload(
 	].join("/");
 	const landed = await freeName(root, relative, () => false);
 	await moveAcross(from, safeJoin(root, landed));
-	const item = registerItem({
+	const item = registerItem(db, {
 		path: landed,
 		source: "soulseek",
 		sourceRef: row.username,
@@ -145,8 +145,7 @@ async function importDownload(
 		downloadId: row.id,
 		needsCutoffCheck: row.needsCutoffCheck,
 	});
-	db()
-		.update(downloads)
+	db.update(downloads)
 		.set({
 			state: "imported",
 			inboxItemId: item?.id ?? null,
@@ -156,32 +155,30 @@ async function importDownload(
 		.where(eq(downloads.id, row.id))
 		.run();
 	if (row.wantId !== null)
-		db()
-			.update(wishlist)
+		db.update(wishlist)
 			.set({ status: "downloaded", updatedAt: new Date() })
 			.where(eq(wishlist.id, row.wantId))
 			.run();
-	announceTransfer(row.id);
+	announceTransfer(db, row.id);
 	// The record in slskd is only a record now.
 	const slskdId = row.slskdId;
 	if (slskdId)
 		await client.downloads
 			.cancel(row.username, slskdId, true)
 			.catch(() => undefined);
-	requestInbox();
+	requestInbox(db);
 }
 
 // One look at slskd's transfers: the rows of ours it knows get its state and progress,
 // finished ones are imported, ones it has lost are failed.
-export async function pollTransfers(): Promise<number> {
-	const database = db();
-	const rows = database
+export async function pollTransfers(db: Db): Promise<number> {
+	const rows = db
 		.select()
 		.from(downloads)
 		.where(inArray(downloads.state, [...ACTIVE]))
 		.all();
 	if (rows.length === 0) return 0;
-	const client = slskdClient();
+	const client = slskdClient(db);
 	const listed = flattenTransfers(await client.downloads.list());
 	const byFile = new Map<string, SlskdTransfer>();
 	for (const t of listed) byFile.set(`${t.username}\0${t.filename}`, t);
@@ -190,11 +187,11 @@ export async function pollTransfers(): Promise<number> {
 		if (!t) {
 			// Completed rows whose record slskd dropped are still ours to import.
 			if (row.state === "completed") {
-				await importDownload(client, row);
+				await importDownload(db, client, row);
 				continue;
 			}
 			if (Date.now() - row.updatedAt.getTime() > LOST_MS)
-				fail(row, "slskd does not list this transfer any more");
+				fail(db, row, "slskd does not list this transfer any more");
 			continue;
 		}
 		const state = mapState(t.state);
@@ -203,8 +200,7 @@ export async function pollTransfers(): Promise<number> {
 			row.bytes !== Math.round(t.bytesTransferred) ||
 			row.slskdId !== t.id;
 		if (changed) {
-			database
-				.update(downloads)
+			db.update(downloads)
 				.set({
 					state,
 					rawState: t.state,
@@ -220,12 +216,11 @@ export async function pollTransfers(): Promise<number> {
 				})
 				.where(eq(downloads.id, row.id))
 				.run();
-			announceTransfer(row.id);
+			announceTransfer(db, row.id);
 		}
 		if (state === "failed" || state === "cancelled") {
 			if (row.wantId !== null)
-				database
-					.update(wishlist)
+				db.update(wishlist)
 					.set({ status: "wanted", updatedAt: new Date() })
 					.where(
 						and(
@@ -236,7 +231,7 @@ export async function pollTransfers(): Promise<number> {
 					.run();
 		}
 		if (state === "completed" && row.state !== "imported")
-			await importDownload(client, {
+			await importDownload(db, client, {
 				...row,
 				state,
 				slskdId: t.id,
@@ -246,13 +241,14 @@ export async function pollTransfers(): Promise<number> {
 	return rows.length;
 }
 
-function schedule(ms: number): void {
+function schedule(jobContext: ServiceContext["jobContext"], ms: number): void {
 	if (stopped) return;
 	timer = setTimeout(async () => {
 		let next = IDLE_MS;
 		try {
-			if (slskdConfigured()) {
-				const active = await pollTransfers();
+			const { db } = await jobContext();
+			if (slskdConfigured(db)) {
+				const active = await pollTransfers(db);
 				next = active > 0 ? BUSY_MS : IDLE_MS;
 				lastError = null;
 			}
@@ -261,7 +257,7 @@ function schedule(ms: number): void {
 			if (message !== lastError) log(`slskd: ${message}`);
 			lastError = message;
 		}
-		schedule(next);
+		schedule(jobContext, next);
 	}, ms);
 }
 
@@ -270,16 +266,17 @@ function schedule(ms: number): void {
 // inbox. With no slskd configured it does nothing.
 export default defineService({
 	name: "slskd",
-	start({ ws, log: logger }) {
+	start({ ws, log: logger, jobContext }) {
 		log = (message) => logger.info(message);
 		stopped = false;
 		const channel = ws.channel(transfersChannel, {
-			onSubscribe(conn) {
-				conn.send("snapshot", { transfers: recentTransfers() });
+			async onSubscribe(conn) {
+				const { db } = await jobContext();
+				conn.send("snapshot", { transfers: recentTransfers(db) });
 			},
 		});
 		bindTransfers(channel);
-		schedule(2000);
+		schedule(jobContext, 2000);
 		return () => {
 			stopped = true;
 			if (timer) clearTimeout(timer);

@@ -33,6 +33,7 @@ import {
 import { formatOf } from "@trackvault/core/tags";
 import { resolveName } from "@trackvault/core/taxonomy";
 import { buildProviders, factsOf, planTrack, policyOf } from "../autotag.ts";
+import type { Db } from "../db.ts";
 import { hubLibraryIndex } from "../library-index.ts";
 import { losslessOf, qualityFormat } from "../lossless.ts";
 import { freeName } from "../quarantine.ts";
@@ -51,6 +52,7 @@ import {
 
 // What every step of a pass shares, read once.
 export interface StepEnv {
+	db: Db;
 	root: string;
 	settings: SettingsRow;
 	rules: Rule[];
@@ -153,8 +155,8 @@ const CANDIDATE = `SELECT t.id, t.title, t.artist, t.mix_name AS mixName, t.remi
 	t.bitrate, t.sample_rate AS sampleRate, h.bitrate_verdict AS verdict
 	FROM tracks t LEFT JOIN health_checks h ON h.track_id = t.id`;
 
-const candidateById = (id: string): Candidate | undefined =>
-	statement(`${CANDIDATE} WHERE t.id = @id`).get({ id }) as
+const candidateById = (db: Db, id: string): Candidate | undefined =>
+	statement(db, `${CANDIDATE} WHERE t.id = @id`).get({ id }) as
 		| Candidate
 		| undefined;
 
@@ -205,7 +207,7 @@ async function cutoffOf(
 
 // Everything in the library that is this recording or this song: the same audio, the
 // same sound by fingerprint, or the same artist and title.
-async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
+async function findMatches(db: Db, row: ItemRow): Promise<InboxMatch[]> {
 	const found = new Map<string, InboxMatch>();
 	const keep = (match: InboxMatch): void => {
 		const was = found.get(String(match.trackId));
@@ -225,6 +227,7 @@ async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
 
 	if (row.audioHash)
 		for (const c of statement(
+			db,
 			`${CANDIDATE} WHERE t.audio_hash = @h AND (t.issues & ${ISSUE.quarantined}) = 0`,
 		).all({ h: row.audioHash }) as Candidate[])
 			keep({
@@ -238,6 +241,7 @@ async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
 	if (row.fingerprint && row.durationMs) {
 		const print = fingerprintFromBytes(row.fingerprint);
 		const near = statement(
+			db,
 			`SELECT t.id, f.data FROM tracks t JOIN fingerprints f ON f.track_id = t.id
 			 WHERE t.duration_ms BETWEEN @lo AND @hi AND (t.issues & ${ISSUE.quarantined}) = 0 LIMIT 600`,
 		).all({ lo: row.durationMs - 3000, hi: row.durationMs + 3000 }) as Array<{
@@ -247,7 +251,7 @@ async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
 		for (const other of near) {
 			const best = compareFingerprints(print, fingerprintFromBytes(other.data));
 			if (!best || best.ber > 0.25) continue;
-			const c = candidateById(other.id);
+			const c = candidateById(db, other.id);
 			if (!c) continue;
 			const theirs = normalizeTrack({ title: c.title, artist: c.artist });
 			keep({
@@ -270,11 +274,11 @@ async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
 				title: who.title,
 				...(row.durationMs ? { durationSec: row.durationMs / 1000 } : {}),
 			},
-			hubLibraryIndex,
+			hubLibraryIndex(db),
 			{ haveAt: 0.78, maybeAt: 0.78 },
 		);
 		for (const entry of have.entries) {
-			const c = candidateById(String(entry.id));
+			const c = candidateById(db, String(entry.id));
 			if (!c) continue;
 			keep({
 				trackId: c.id,
@@ -288,8 +292,8 @@ async function findMatches(row: ItemRow): Promise<InboxMatch[]> {
 	return [...found.values()];
 }
 
-function viewOf(match: InboxMatch): MatchView {
-	const c = candidateById(String(match.trackId));
+function viewOf(db: Db, match: InboxMatch): MatchView {
+	const c = candidateById(db, String(match.trackId));
 	return {
 		trackId: String(match.trackId),
 		label: c ? label(c) : String(match.trackId),
@@ -302,12 +306,14 @@ function viewOf(match: InboxMatch): MatchView {
 }
 
 const dedupe: Handler = async (row, env) => {
+	const { db } = env;
 	const cutoff = await cutoffOf(row, env);
 	const patch: Partial<ItemRow> = { cutoff };
 
 	// The same audio already waits in the inbox: the earlier one is the original.
 	if (row.audioHash && !row.override) {
 		const twin = statement(
+			db,
 			`SELECT id FROM inbox_items WHERE audio_hash = @h AND id != @id
 			 AND state NOT IN ('rejected', 'approved', 'failed')
 			 AND (created_at < @at OR (created_at = @at AND id < @id)) LIMIT 1`,
@@ -337,7 +343,7 @@ const dedupe: Handler = async (row, env) => {
 		}
 	}
 
-	const matches = await findMatches(row);
+	const matches = await findMatches(db, row);
 	const override = row.override as Override | null;
 	const verdict = (cutoff as { verdict?: string } | null)?.verdict;
 	let decision: InboxDecision;
@@ -372,7 +378,7 @@ const dedupe: Handler = async (row, env) => {
 	Object.assign(patch, {
 		decision,
 		decisionKind: decision.kind,
-		matches: matches.map(viewOf),
+		matches: matches.map((match) => viewOf(db, match)),
 	});
 	if (decision.kind === "duplicate-of")
 		return {
@@ -522,9 +528,10 @@ const AUTOTAG_FIELDS: readonly PlanField[] = [
 // The providers fill what the settings allow into the item's proposed tags (the inbox
 // is the review: the owner sees tags before and after when approving).
 const autotag: Handler = async (row, env) => {
+	const { db } = env;
 	if (!env.settings.autotagInbox)
 		return { outcome: { kind: "skip", reason: "auto-tag is off in Settings" } };
-	const set = buildProviders(env.settings);
+	const set = buildProviders(db, env.settings);
 	if (set.providers.length === 0)
 		return {
 			outcome: { kind: "skip", reason: "no auto-tag provider is ready" },
@@ -593,6 +600,7 @@ const autotag: Handler = async (row, env) => {
 // -- organise --------------------------------------------------------------
 
 export async function targetFor(
+	db: Db,
 	row: ItemRow,
 	env: Pick<StepEnv, "root" | "settings">,
 ): Promise<string> {
@@ -628,6 +636,7 @@ export async function targetFor(
 	// Landing on a file the library already has numbers the name.
 	return freeName(env.root, move.to, (path) => {
 		const hit = statement(
+			db,
 			"SELECT 1 AS x FROM files WHERE path = @p LIMIT 1",
 		).get({
 			p: path,
@@ -637,8 +646,9 @@ export async function targetFor(
 }
 
 const organise: Handler = async (row, env) => {
+	const { db } = env;
 	try {
-		const target = await targetFor(row, env);
+		const target = await targetFor(db, row, env);
 		return {
 			outcome: { kind: "done", output: { target } },
 			patch: { target },

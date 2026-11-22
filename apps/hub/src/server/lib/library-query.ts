@@ -24,9 +24,7 @@ import {
 	SORT_COLUMNS,
 	type SortColumn,
 } from "../../shared/library.ts";
-import type { db as database } from "./db.ts";
-
-type Db = ReturnType<typeof database>;
+import type { Db } from "./db.ts";
 
 // What the library is asked for: the one shape the list, the selection of a bulk
 // act and the facets agree on. Every facet is one value, so a filter is an
@@ -132,10 +130,10 @@ const QUARANTINED = ISSUE.quarantined;
 let hidden = 0;
 let hiddenAt = -1;
 
-export function refreshHidden(database: Db, version: number): void {
+export function refreshHidden(db: Db, version: number): void {
 	if (hiddenAt === version) return;
 	hidden =
-		database
+		db
 			.select({ n: count() })
 			.from(tracks)
 			.where(sql.raw(`("tracks"."issues" & ${QUARANTINED}) != 0`))
@@ -177,14 +175,14 @@ export interface ListInput extends LibraryQuery {
 let cachedTotal: { version: number; total: number } | undefined;
 
 function totalOf(
-	database: Db,
+	db: Db,
 	where: SQL | undefined,
 	version: number,
 	unfiltered: boolean,
 ): number {
 	if (unfiltered && cachedTotal?.version === version) return cachedTotal.total;
 	const total =
-		database.select({ n: count() }).from(tracks).where(where).get()?.n ?? 0;
+		db.select({ n: count() }).from(tracks).where(where).get()?.n ?? 0;
 	if (unfiltered) cachedTotal = { version, total };
 	return total;
 }
@@ -193,16 +191,16 @@ function totalOf(
 // read the whole library: the filter is dropped. (Once the library holds a second
 // format, the majority one is the only one dropped.)
 export function prepareQuery<T extends LibraryQuery>(
-	database: Db,
+	db: Db,
 	query: T,
 	version: number,
 ): T {
-	refreshHidden(database, version);
+	refreshHidden(db, version);
 	if (query.format === undefined) return query;
-	const everyone = facetsOf(database, version).formats.find(
+	const everyone = facetsOf(db, version).formats.find(
 		(each) => each.value === query.format,
 	);
-	const total = facetsOf(database, version).total;
+	const total = facetsOf(db, version).total;
 	if (everyone && everyone.count === total) {
 		const { format: _format, ...rest } = query;
 		return rest as T;
@@ -252,7 +250,7 @@ const RANK = {
 // (bm25) over a join of the full-text index; every other order is an index range
 // scan (schema), the id the last tiebreak.
 export async function listPage(
-	database: Db,
+	db: Db,
 	given: ListInput,
 	version: number,
 ): Promise<{
@@ -260,14 +258,14 @@ export async function listPage(
 	total: number;
 	offset: number;
 }> {
-	const input = prepareQuery(database, given, version);
+	const input = prepareQuery(db, given, version);
 	const fts = searchOf(input.q);
 	const filters = filtersOf(input);
 	const matches = fts ? sql`${trackSearch} MATCH ${fts}` : undefined;
 	const dflt = fts
 		? { column: bm25(trackSearch, RANK), direction: "asc" as const }
 		: { column: ORDER.title, direction: "asc" as const };
-	const page = await paginateWindow(database.query.tracks, {
+	const page = await paginateWindow(db.query.tracks, {
 		where: and(matches, filters),
 		orderBy: dflt,
 		sorts: ORDER,
@@ -280,7 +278,7 @@ export async function listPage(
 		columns: OTHER_COLUMNS,
 		offset: input.offset,
 		limit: input.limit,
-		db: database,
+		db,
 	});
 	return page as { data: ListRow[]; total: number; offset: number };
 }
@@ -298,14 +296,14 @@ export interface Facets {
 
 let cachedFacets: { version: number; facets: Facets } | undefined;
 
-export function facetsOf(database: Db, version: number): Facets {
+export function facetsOf(db: Db, version: number): Facets {
 	if (cachedFacets?.version === version) return cachedFacets.facets;
 	const group = (column: "genre" | "key" | "format") => {
 		const expression =
 			column === "genre"
 				? sql`${tracks.genre} collate nocase`
 				: sql`${tracks[column]}`;
-		return database
+		return db
 			.select({
 				value: sql<string>`min(${tracks[column]})`,
 				count: count(),
@@ -319,7 +317,7 @@ export function facetsOf(database: Db, version: number): Facets {
 			.limit(1000)
 			.all();
 	};
-	const sums = database
+	const sums = db
 		.select(
 			Object.fromEntries(
 				ISSUE_FILTERS.map((name) => [
@@ -331,12 +329,12 @@ export function facetsOf(database: Db, version: number): Facets {
 		.from(tracks)
 		.where(sql`(${tracks.issues} & ${QUARANTINED}) = 0`)
 		.get();
-	refreshHidden(database, version);
+	refreshHidden(db, version);
 	const facets: Facets = {
 		genres: group("genre"),
 		keys: group("key"),
 		formats: group("format"),
-		energies: database
+		energies: db
 			.select({ value: sql<number>`${tracks.energy}`, count: count() })
 			.from(tracks)
 			.where(
@@ -349,14 +347,14 @@ export function facetsOf(database: Db, version: number): Facets {
 			value,
 			count: sums?.[value] ?? 0,
 		})).filter((issue) => issue.count > 0),
-		tags: database
+		tags: db
 			.select({ id: tags.id, name: tags.name, count: count(trackTags.trackId) })
 			.from(tags)
 			.leftJoin(trackTags, eq(trackTags.tagId, tags.id))
 			.groupBy(tags.id)
 			.orderBy(sql`${tags.name} collate nocase`)
 			.all(),
-		total: totalOf(database, undefined, version, true) - hidden,
+		total: totalOf(db, undefined, version, true) - hidden,
 	};
 	cachedFacets = { version, facets };
 	return facets;
@@ -365,15 +363,13 @@ export function facetsOf(database: Db, version: number): Facets {
 // The ids a bulk act names: a list of them, or every track the library query
 // matches less the excepted ones (select-all over 50k is this one statement).
 export function selectedTrackIds(
-	database: Db,
+	db: Db,
 	selection: Selector<LibraryQuery>,
 	version: number,
 ): string[] {
 	if ("ids" in selection) return selection.ids;
-	const matching = libraryWhere(
-		prepareQuery(database, selection.query, version),
-	);
-	const rows = database
+	const matching = libraryWhere(prepareQuery(db, selection.query, version));
+	const rows = db
 		.select({ id: tracks.id })
 		.from(tracks)
 		.where(

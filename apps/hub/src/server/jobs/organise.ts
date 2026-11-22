@@ -10,7 +10,6 @@ import {
 import { safeJoin } from "@trackvault/core/paths";
 import { files } from "../../schema/index.ts";
 import { openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { type FileMove, moveTracked } from "../lib/file-ops.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { defineJob } from "../lib/job.ts";
@@ -53,18 +52,20 @@ const TEMP = /\.tv-move-\d+$/;
 export default defineJob<OrganisePayload, OrganiseResult>({
 	kind: "organise",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, id, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		parseTemplate(payload.template);
-		const ids = payload.tracks ? selectedIds(payload.tracks) : allTrackIds();
-		const primary = primaryFiles(ids);
+		const ids = payload.tracks
+			? selectedIds(db, payload.tracks)
+			: allTrackIds(db);
+		const primary = primaryFiles(db, ids);
 		progress(0, ids.length, "Planning");
 
 		const subjects: OrganizeTrack[] = [];
 		const labels = new Map<string, string>();
 		let read = 0;
-		for (const row of eachTrack(ids)) {
+		for (const row of eachTrack(db, ids)) {
 			signal.throwIfAborted();
 			const file = primary.get(row.id);
 			if (!file) continue;
@@ -89,7 +90,7 @@ export default defineJob<OrganisePayload, OrganiseResult>({
 
 		// Paths no track of the plan owns (the other files of the library) are taken.
 		const planned = new Set(subjects.map((subject) => subject.path));
-		const reserved = db()
+		const reserved = db
 			.select({ path: files.path })
 			.from(files)
 			.where(sql`${files.state} != 'quarantined'`)
@@ -108,7 +109,7 @@ export default defineJob<OrganisePayload, OrganiseResult>({
 		};
 
 		if (payload.mode === "preview") {
-			const writer = new PreviewWriter(id, "organise");
+			const writer = new PreviewWriter(db, id, "organise");
 			const collided = new Set(plan.collisions.map((each) => each.id));
 			for (const move of plan.moves)
 				writer.add({
@@ -128,7 +129,7 @@ export default defineJob<OrganisePayload, OrganiseResult>({
 		}
 
 		const info = { batchId: id, origin: "ui" as const, label: "Organise" };
-		openBatch(info);
+		openBatch(db, info);
 		const release = await acquireFs(signal);
 		try {
 			const fileOf = new Map<string, number>();
@@ -162,7 +163,7 @@ export default defineJob<OrganisePayload, OrganiseResult>({
 					originalPath: null,
 				});
 			}
-			const moved = await moveTracked(root, queue, info, {
+			const moved = await moveTracked(db, root, queue, info, {
 				signal,
 				progress: (done) => progress(done, queue.length, "Moving files"),
 			});

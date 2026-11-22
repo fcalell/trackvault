@@ -4,7 +4,7 @@ import tagFlush from "../jobs/tag-flush.ts";
 import { enqueue } from "../services/jobs.ts";
 import { bumpVersion, notifyChanged } from "../services/library.ts";
 import { applyPatches, type BatchInfo, ensureBatch } from "./changes.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import {
 	getPlaylist,
 	moveNode,
@@ -42,11 +42,13 @@ export interface ConflictRow {
 // owner's change (origin `ui`, one batch, undoable), which the other devices and this one
 // read from the change log. A conflict that already holds the chosen value is only closed.
 export function resolveConflicts(
+	db: Db,
 	ids: readonly number[],
 	take: "hub" | "device",
 ): { resolved: number; changed: number } {
 	if (ids.length === 0) return { resolved: 0, changed: 0 };
 	const rows = statement(
+		db,
 		`SELECT id, device_id, entity, ref_id, field, device_value, hub_value, winner, state FROM conflicts
 		 WHERE id IN (SELECT value FROM json_each(@ids)) AND state = 'open' ORDER BY id`,
 	).all({ ids: JSON.stringify(ids) }) as ConflictRow[];
@@ -62,10 +64,10 @@ export function resolveConflicts(
 	let changed = 0;
 	let tagsChanged = false;
 
-	const trackRows = tracksById([
+	const trackRows = tracksById(db, [
 		...new Set(rows.filter((r) => r.entity === "track").map((r) => r.ref_id)),
 	]);
-	const names = tagNamesOf([...trackRows.keys()]);
+	const names = tagNamesOf(db, [...trackRows.keys()]);
 	const patches = new Map<string, TagValues>();
 	const colours: Array<{
 		id: string;
@@ -105,13 +107,14 @@ export function resolveConflicts(
 			}
 			changed++;
 		} else if (row.entity === "playlist") {
-			const playlist = getPlaylist(row.ref_id);
+			const playlist = getPlaylist(db, row.ref_id);
 			if (!playlist) continue;
-			db().transaction((tx) => {
+			db.transaction((tx) => {
 				if (row.field === "name" && typeof value === "string")
-					renameNode(tx, info, playlist.id, value, now);
+					renameNode(db, tx, info, playlist.id, value, now);
 				else if (row.field === "folder")
 					moveNode(
+						db,
 						tx,
 						info,
 						playlist.id,
@@ -121,7 +124,7 @@ export function resolveConflicts(
 						now,
 					);
 				else if (row.field === "order" && Array.isArray(value))
-					reorderMembers(tx, info, playlist.id, value as string[], now);
+					reorderMembers(db, tx, info, playlist.id, value as string[], now);
 			});
 			changed++;
 		}
@@ -129,16 +132,18 @@ export function resolveConflicts(
 
 	if (patches.size > 0)
 		applyPatches(
+			db,
 			[...patches].map(([id, patch]) => ({ id, patch })),
 			info,
 		);
 	if (colours.length + tagSets.length > 0) {
 		let version = 0;
-		db().transaction((tx) => {
-			version = bumpVersion(tx);
+		db.transaction((tx) => {
+			version = bumpVersion(db, tx);
 			let logged = 0;
 			for (const c of colours) {
 				statement(
+					db,
 					"UPDATE tracks SET colour = @c, updated_at = @now, version = @v WHERE id = @id",
 				).run({
 					id: c.id,
@@ -146,7 +151,7 @@ export function resolveConflicts(
 					now: now.getTime(),
 					v: version,
 				});
-				insertChange({
+				insertChange(db, {
 					entity: "track",
 					entityId: c.id,
 					field: "colour",
@@ -160,7 +165,7 @@ export function resolveConflicts(
 			}
 			for (const t of tagSets) {
 				setTagNames(tx, t.id, t.after, now);
-				insertChange({
+				insertChange(db, {
 					entity: "track",
 					entityId: t.id,
 					field: "tags",
@@ -182,6 +187,7 @@ export function resolveConflicts(
 
 	// Closed. Taking the device's side leaves nothing to send back to it.
 	statement(
+		db,
 		`UPDATE conflicts SET state = 'resolved', resolution = @take, resolved_at = @now,
 			pushed = CASE WHEN @take = 'device' THEN 1 ELSE pushed END
 		 WHERE id IN (SELECT value FROM json_each(@ids)) AND state = 'open'`,
@@ -190,7 +196,7 @@ export function resolveConflicts(
 		now: now.getTime(),
 		ids: JSON.stringify(rows.map((r) => r.id)),
 	});
-	if (tagsChanged) enqueue(tagFlush, { batchId: info.batchId });
+	if (tagsChanged) enqueue(db, tagFlush, { batchId: info.batchId });
 	wakeDevices("rekordbox", "conflicts resolved");
 	return { resolved: rows.length, changed };
 }

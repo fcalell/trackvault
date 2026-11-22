@@ -12,7 +12,6 @@ import analyse from "../../server/jobs/analyse.ts";
 import art from "../../server/jobs/art.ts";
 import autotag from "../../server/jobs/autotag.ts";
 import { CHUNK } from "../../server/lib/changes.ts";
-import { db } from "../../server/lib/db.ts";
 import { libraryWhere, prepareQuery } from "../../server/lib/library-query.ts";
 import {
 	addMembers,
@@ -169,10 +168,9 @@ export const agent = {
 			}),
 		)
 		.output(z.object({ total: z.number(), tracks: z.array(trackRow) }))
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const { limit, offset, sort, ...rest } = input;
-			const query = prepareQuery(database, rest, readSettings().libraryVersion);
+			const query = prepareQuery(db, rest, readSettings(db).libraryVersion);
 			const where = libraryWhere(query);
 			const order = {
 				title: sql`${tracks.title} collate nocase`,
@@ -184,9 +182,8 @@ export const agent = {
 			}[sort];
 			return {
 				total:
-					database.select({ n: count() }).from(tracks).where(where).get()?.n ??
-					0,
-				tracks: database
+					db.select({ n: count() }).from(tracks).where(where).get()?.n ?? 0,
+				tracks: db
 					.select(COLUMNS)
 					.from(tracks)
 					.where(where)
@@ -211,8 +208,8 @@ export const agent = {
 				comment: z.string().nullable(),
 			}),
 		)
-		.query(({ input }) => {
-			const full = db()
+		.query(({ input, context: { db } }) => {
+			const full = db
 				.select({
 					...COLUMNS,
 					album: tracks.album,
@@ -254,17 +251,16 @@ export const agent = {
 				}),
 			),
 		)
-		.query(() => {
-			const database = db();
+		.query(({ context: { db } }) => {
 			const counts = new Map(
-				database
+				db
 					.select({ id: playlistTracks.playlistId, n: count() })
 					.from(playlistTracks)
 					.groupBy(playlistTracks.playlistId)
 					.all()
 					.map((row) => [row.id, row.n]),
 			);
-			return database
+			return db
 				.select()
 				.from(playlistsTable)
 				.orderBy(asc(playlistsTable.position))
@@ -290,19 +286,15 @@ export const agent = {
 			}),
 		)
 		.output(z.object({ total: z.number(), tracks: z.array(trackRow) }))
-		.query(({ input }) => {
-			const list = getPlaylist(input.id);
+		.query(({ input, context: { db } }) => {
+			const list = getPlaylist(db, input.id);
 			if (list?.kind !== "manual") throw new ApiError("NOT_FOUND");
-			const database = db();
 			const where = eq(playlistTracks.playlistId, input.id);
 			return {
 				total:
-					database
-						.select({ n: count() })
-						.from(playlistTracks)
-						.where(where)
-						.get()?.n ?? 0,
-				tracks: database
+					db.select({ n: count() }).from(playlistTracks).where(where).get()
+						?.n ?? 0,
+				tracks: db
 					.select(COLUMNS)
 					.from(playlistTracks)
 					.innerJoin(tracks, eq(tracks.id, playlistTracks.trackId))
@@ -315,16 +307,18 @@ export const agent = {
 			};
 		}),
 
-	stats: procedure({ auth: true, reads: ["tracks"] }).query(() => ({
-		totals: totals(),
-		formats: formats(),
-		genres: genres(),
-		bpm: bpmHistogram(),
-		keys: keyWheel(),
-		addedPerMonth: addedPerMonth(),
-		mostPlayed: played().most,
-		freshness: freshness(),
-	})),
+	stats: procedure({ auth: true, reads: ["tracks"] }).query(
+		({ context: { db } }) => ({
+			totals: totals(db),
+			formats: formats(db),
+			genres: genres(db),
+			bpm: bpmHistogram(db),
+			keys: keyWheel(db),
+			addedPerMonth: addedPerMonth(db),
+			mostPlayed: played(db).most,
+			freshness: freshness(db),
+		}),
+	),
 
 	nextTracks: procedure({ auth: true, reads: ["tracks"] })
 		.input(
@@ -350,10 +344,10 @@ export const agent = {
 				}),
 			),
 		)
-		.query(({ input }) => {
-			const [current] = mixTracks([input.trackId]);
+		.query(({ input, context: { db } }) => {
+			const [current] = mixTracks(db, [input.trackId]);
 			if (!current) throw new ApiError("NOT_FOUND");
-			return suggestAfter(current, [input.trackId, ...input.exclude], {
+			return suggestAfter(db, current, [input.trackId, ...input.exclude], {
 				limit: input.limit,
 				pitchRangePercent: input.pitchRangePercent,
 				energyDirection: input.energy,
@@ -377,12 +371,13 @@ export const agent = {
 			}),
 		)
 		.output(z.object({ added: z.number() }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				const list = getPlaylist(input.playlistId);
+				const list = getPlaylist(db, input.playlistId);
 				if (!list) throw new ApiError("NOT_FOUND");
-				const added = db().transaction((tx) =>
+				const added = db.transaction((tx) =>
 					addMembers(
+						db,
 						tx,
 						info(`Add to ${list.name} (Claude)`),
 						input.playlistId,
@@ -406,18 +401,19 @@ export const agent = {
 			}),
 		)
 		.output(z.object({ id: z.string(), added: z.number() }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
 				const batch = info(`New playlist ${input.name} (Claude)`);
-				const out = db().transaction((tx) => {
+				const out = db.transaction((tx) => {
 					const now = new Date();
 					const node = createNode(
+						db,
 						tx,
 						batch,
 						{ parentId: null, kind: "manual", name: input.name },
 						now,
 					);
-					const added = addMembers(tx, batch, node.id, input.trackIds, now);
+					const added = addMembers(db, tx, batch, node.id, input.trackIds, now);
 					return { id: node.id, added };
 				});
 				notifyPlaylists();
@@ -428,21 +424,21 @@ export const agent = {
 	queueAutotag: procedure({ auth: true, writes: ["jobs", "proposals"] })
 		.input(target)
 		.output(z.object({ jobId: z.string() }))
-		.mutation(({ input }) => ({
-			jobId: enqueue(autotag, { tracks: selectionOf(input) }).id,
+		.mutation(({ input, context: { db } }) => ({
+			jobId: enqueue(db, autotag, { tracks: selectionOf(input) }).id,
 		})),
 
 	queueAnalyse: procedure({ auth: true, writes: ["jobs"] })
 		.input(target)
 		.output(z.object({ jobId: z.string() }))
-		.mutation(({ input }) => ({
-			jobId: enqueue(analyse, { tracks: selectionOf(input) }).id,
+		.mutation(({ input, context: { db } }) => ({
+			jobId: enqueue(db, analyse, { tracks: selectionOf(input) }).id,
 		})),
 
 	queueArt: procedure({ auth: true, writes: ["jobs"] })
 		.input(target)
 		.output(z.object({ jobId: z.string() }))
-		.mutation(({ input }) => ({
-			jobId: enqueue(art, { tracks: selectionOf(input) }).id,
+		.mutation(({ input, context: { db } }) => ({
+			jobId: enqueue(db, art, { tracks: selectionOf(input) }).id,
 		})),
 };

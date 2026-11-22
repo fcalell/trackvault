@@ -1,7 +1,6 @@
 import { and, eq, inArray } from "@slotform/db/orm";
 import { files } from "../../schema/index.ts";
 import { openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { type FileMove, moveTracked } from "../lib/file-ops.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { defineJob } from "../lib/job.ts";
@@ -32,15 +31,15 @@ const GROUP = 400;
 export default defineJob<QuarantinePayload, QuarantineResult>({
 	kind: "quarantine",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, id, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		const rows: Array<{ id: number; trackId: string | null; path: string }> =
 			[];
 		if (payload.fileIds) {
 			for (let i = 0; i < payload.fileIds.length; i += GROUP)
 				rows.push(
-					...db()
+					...db
 						.select({ id: files.id, trackId: files.trackId, path: files.path })
 						.from(files)
 						.where(
@@ -52,10 +51,10 @@ export default defineJob<QuarantinePayload, QuarantineResult>({
 						.all(),
 				);
 		} else if (payload.tracks) {
-			const ids = selectedIds(payload.tracks);
+			const ids = selectedIds(db, payload.tracks);
 			for (let i = 0; i < ids.length; i += GROUP)
 				rows.push(
-					...db()
+					...db
 						.select({ id: files.id, trackId: files.trackId, path: files.path })
 						.from(files)
 						.where(
@@ -87,11 +86,11 @@ export default defineJob<QuarantinePayload, QuarantineResult>({
 			origin: "ui" as const,
 			label: payload.label ?? "Quarantine",
 		};
-		openBatch(info);
+		openBatch(db, info);
 		progress(0, moves.length, "Moving files to the quarantine");
 		const release = await acquireFs(signal);
 		try {
-			const moved = await moveTracked(root, moves, info, {
+			const moved = await moveTracked(db, root, moves, info, {
 				signal,
 				progress: (done) =>
 					progress(done, moves.length, "Moving files to the quarantine"),

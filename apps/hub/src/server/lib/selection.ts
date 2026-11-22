@@ -2,7 +2,7 @@ import type { Selector } from "@slotform/api/schema";
 import { and, eq, inArray, sql } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import { files, tracks } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { type LibraryQuery, selectedTrackIds } from "./library-query.ts";
 import { readSettings } from "./settings.ts";
 import type { TrackRow } from "./track-fields.ts";
@@ -11,13 +11,13 @@ export type Selection = Selector<LibraryQuery>;
 
 // The ids a bulk act names, resolved with the library's own `where` (a query less
 // the unticked ids is one statement, however many rows it matches).
-export function selectedIds(selection: Selection): string[] {
-	return selectedTrackIds(db(), selection, readSettings().libraryVersion);
+export function selectedIds(db: Db, selection: Selection): string[] {
+	return selectedTrackIds(db, selection, readSettings(db).libraryVersion);
 }
 
 // Every track in the library (quarantined ones are not in it).
-export function allTrackIds(): string[] {
-	return db()
+export function allTrackIds(db: Db): string[] {
+	return db
 		.select({ id: tracks.id })
 		.from(tracks)
 		.where(sql`(${tracks.issues} & ${ISSUE.quarantined}) = 0`)
@@ -30,13 +30,14 @@ export const SCAN_CHUNK = 500;
 
 // The rows of `ids` 500 at a time, in the order of the ids.
 export function* eachTrack(
+	db: Db,
 	ids: readonly string[],
 	size = SCAN_CHUNK,
 ): Generator<TrackRow> {
 	for (let i = 0; i < ids.length; i += size) {
 		const group = ids.slice(i, i + size);
 		const byId = new Map<string, TrackRow>();
-		for (const row of db()
+		for (const row of db
 			.select()
 			.from(tracks)
 			.where(inArray(tracks.id, group))
@@ -61,11 +62,14 @@ export interface PrimaryFile {
 
 // The first file on disk of each track (the one that decides its tags and the one
 // the organiser moves), for `ids`.
-export function primaryFiles(ids: readonly string[]): Map<string, PrimaryFile> {
+export function primaryFiles(
+	db: Db,
+	ids: readonly string[],
+): Map<string, PrimaryFile> {
 	const out = new Map<string, PrimaryFile>();
 	for (let i = 0; i < ids.length; i += SCAN_CHUNK) {
 		const group = ids.slice(i, i + SCAN_CHUNK);
-		const rows = db()
+		const rows = db
 			.select({ trackId: files.trackId, id: files.id, path: files.path })
 			.from(files)
 			.where(and(inArray(files.trackId, group), eq(files.state, "ok")))

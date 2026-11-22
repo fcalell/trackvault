@@ -5,7 +5,7 @@ import { eq } from "@slotform/db/orm";
 import { parseTemplate } from "@trackvault/core/organize";
 import { settings } from "../../schema/index.ts";
 import organise from "../../server/jobs/organise.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { rerunPreview } from "../../server/lib/preview-rerun.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import { enqueue } from "../../server/services/jobs.ts";
@@ -25,28 +25,29 @@ function checked(value: string): string {
 	return value;
 }
 
-function save(value: string): void {
-	readSettings();
-	db()
-		.update(settings)
+function save(db: Db, value: string): void {
+	readSettings(db);
+	db.update(settings)
 		.set({ organiseTemplate: value, updatedAt: new Date() })
 		.where(eq(settings.id, 1))
 		.run();
 }
 
 export const organiser = {
-	get: procedure({ auth: true, reads: ["settings"] }).query(() => ({
-		template: readSettings().organiseTemplate,
-	})),
+	get: procedure({ auth: true, reads: ["settings"] }).query(
+		({ context: { db } }) => ({
+			template: readSettings(db).organiseTemplate,
+		}),
+	),
 
 	// Plans the moves of the whole library under a template and keeps it; the job
 	// stores them.
 	preview: procedure({ auth: true, writes: ["settings", "previews", "jobs"] })
 		.input(z.object({ template }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			save(checked(input.template));
-			return rerunPreview(organise, {
+		.mutation(({ input, context: { db } }) => {
+			save(db, checked(input.template));
+			return rerunPreview(db, organise, {
 				mode: "preview",
 				template: input.template,
 			});
@@ -55,8 +56,8 @@ export const organiser = {
 	apply: procedure({ auth: true, writes: ["tracks", "files", "jobs"] })
 		.input(z.object({ template }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			save(checked(input.template));
-			return enqueue(organise, { mode: "apply", template: input.template });
+		.mutation(({ input, context: { db } }) => {
+			save(db, checked(input.template));
+			return enqueue(db, organise, { mode: "apply", template: input.template });
 		}),
 };

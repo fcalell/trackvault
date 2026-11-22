@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import { batches, changes, files, tracks } from "../../../schema/index.ts";
 import { bumpVersion, notifyChanged } from "../../services/library.ts";
-import { db, type Tx } from "../db.ts";
+import type { Db, Tx } from "../db.ts";
 import { inserter } from "../raw.ts";
 import {
 	diffFields,
@@ -78,6 +78,7 @@ export function refreshMissing(
 // hash (a moved or renamed file finds its track), new ones inserted, a track's
 // tag-driven columns refreshed from its primary file when they changed.
 export function applyOutcomes(
+	db: Db,
 	outcomes: readonly AnalyzeOutcome[],
 	found: ReadonlyMap<string, FoundFile>,
 	known: Map<string, KnownFile>,
@@ -91,8 +92,8 @@ export function applyOutcomes(
 	let version = 0;
 	let loggedCount = 0;
 
-	db().transaction((tx) => {
-		version = bumpVersion(tx);
+	db.transaction((tx) => {
+		version = bumpVersion(db, tx);
 		const now = new Date();
 		// New tracks take the next numbers after the highest one, an index lookup.
 		let lastSeq =
@@ -143,6 +144,7 @@ export function applyOutcomes(
 			if (!("analysis" in outcome)) {
 				stats.failed++;
 				upsertFile(
+					db,
 					tx,
 					existing,
 					{
@@ -165,6 +167,7 @@ export function applyOutcomes(
 			if (analysis.size === 0) {
 				stats.failed++;
 				upsertFile(
+					db,
 					tx,
 					existing,
 					{
@@ -204,7 +207,7 @@ export function applyOutcomes(
 					updatedAt: now,
 					version,
 				};
-				insertTrack(track);
+				insertTrack(db, track);
 				trackByHash.set(analysis.audioHash, track);
 				inserted.add(track.id);
 				primaryPath.set(track.id, outcome.path);
@@ -249,6 +252,7 @@ export function applyOutcomes(
 			}
 			if (existing?.trackId !== track.id) touched.add(track.id);
 			upsertFile(
+				db,
 				tx,
 				existing,
 				{
@@ -303,6 +307,7 @@ const DERIVED = new Set(["artists", "mixName", "blockKey", "issues"]);
 type FileValues = typeof files.$inferInsert;
 
 function upsertFile(
+	db: Db,
 	tx: Tx,
 	existing: KnownFile | undefined,
 	values: FileValues,
@@ -313,7 +318,7 @@ function upsertFile(
 		tx.update(files).set(values).where(eq(files.id, existing.id)).run();
 		id = existing.id;
 	} else {
-		id = insertFile(values);
+		id = insertFile(db, values);
 	}
 	known.set(values.path, {
 		id,
@@ -326,15 +331,18 @@ function upsertFile(
 }
 
 // Marks files that were not found on disk, then re-decides their tracks' flags.
-export function markMissing(rows: readonly KnownFile[]): {
+export function markMissing(
+	db: Db,
+	rows: readonly KnownFile[],
+): {
 	ids: string[];
 	version: number;
 } {
 	const ids = new Set<string>();
 	let version = 0;
 	for (const group of chunks(rows, TRANSACTION_SIZE)) {
-		db().transaction((tx) => {
-			version = bumpVersion(tx);
+		db.transaction((tx) => {
+			version = bumpVersion(db, tx);
 			tx.update(files)
 				.set({ state: "missing", scannedAt: new Date() })
 				.where(

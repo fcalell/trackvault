@@ -1,16 +1,11 @@
-import { dirname, join } from "node:path";
-
-// Where the sync keeps what is not in the database: next to it, like the waveforms.
-export function dataDir(): string {
-	const file = process.env.DB_FILE;
-	if (!file) throw new Error("DB_FILE is not set");
-	return dirname(file);
-}
+import { join } from "node:path";
+import { dataDir } from "../env.ts";
 
 const safe = (text: string): string => text.replace(/[^\w-]/g, "_");
 
-export const blobPath = (hash: string): string =>
-	join(dataDir(), "anlz", safe(hash.slice(0, 2)), safe(hash));
+// Where the sync keeps what is not in the database: next to it, like the waveforms.
+export const blobPath = (env: unknown, hash: string): string =>
+	join(dataDir(env), "anlz", safe(hash.slice(0, 2)), safe(hash));
 
-export const uploadPath = (id: string): string =>
-	join(dataDir(), "uploads", `${safe(id)}.part`);
+export const uploadPath = (env: unknown, id: string): string =>
+	join(dataDir(env), "uploads", `${safe(id)}.part`);

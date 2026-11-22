@@ -9,20 +9,23 @@ import {
 	setFlow,
 } from "@trackvault/core/harmonic";
 import { ISSUE } from "@trackvault/core/issues";
+import type { Db } from "./db.ts";
 import { statement } from "./raw.ts";
 
 const DRAFT = "current";
 export const SET_LIMIT = 500;
 
-export function readDraft(): string[] {
+export function readDraft(db: Db): string[] {
 	const row = statement(
+		db,
 		"SELECT track_ids AS ids FROM set_drafts WHERE id = @id",
 	).get({ id: DRAFT }) as { ids: string } | undefined;
 	return row ? (JSON.parse(row.ids) as string[]) : [];
 }
 
-export function writeDraft(ids: readonly string[]): void {
+export function writeDraft(db: Db, ids: readonly string[]): void {
 	statement(
+		db,
 		`INSERT INTO set_drafts (id, name, track_ids, updated_at) VALUES (@id, 'Set', @ids, @now)
 		 ON CONFLICT (id) DO UPDATE SET track_ids = excluded.track_ids, updated_at = excluded.updated_at`,
 	).run({ id: DRAFT, ids: JSON.stringify(ids), now: Date.now() });
@@ -64,9 +67,10 @@ const asMix = (row: MixRow): SetTrack => ({
 });
 
 // The tracks of `ids` in that order (a track the library lost is skipped).
-export function mixTracks(ids: readonly string[]): SetTrack[] {
+export function mixTracks(db: Db, ids: readonly string[]): SetTrack[] {
 	if (ids.length === 0) return [];
 	const rows = statement(
+		db,
 		`SELECT ${COLUMNS} FROM tracks WHERE id IN (SELECT value FROM json_each(@ids))`,
 	).all({ ids: JSON.stringify(ids) }) as MixRow[];
 	const byId = new Map(rows.map((row) => [row.id, asMix(row)]));
@@ -108,6 +112,7 @@ export interface SuggestionRow {
 // least recently played first, then scored in memory by core/harmonic (key, tempo,
 // energy, genre, freshness) with the reasons.
 export function suggestAfter(
+	db: Db,
 	current: SetTrack,
 	exclude: readonly string[],
 	options: SuggestOptions & { pool?: number } = {},
@@ -143,6 +148,7 @@ export function suggestAfter(
 		});
 	}
 	const rows = statement(
+		db,
 		`SELECT ${COLUMNS} FROM tracks WHERE ${where.join(" AND ")}
 		 ORDER BY coalesce(last_played_at, 0), id LIMIT @pool`,
 	).all(params) as MixRow[];

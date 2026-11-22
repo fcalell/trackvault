@@ -14,7 +14,7 @@ import {
 } from "../../schema/index.ts";
 import playlistImport from "../../server/jobs/playlist-import.ts";
 import wishlistJob from "../../server/jobs/wishlist.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import {
 	addMembers,
 	createNode,
@@ -47,8 +47,8 @@ const importView = z.object({
 });
 type ImportView = z.infer<typeof importView>;
 
-function viewOf(row: typeof importsTable.$inferSelect): ImportView {
-	const counts = db()
+function viewOf(db: Db, row: typeof importsTable.$inferSelect): ImportView {
+	const counts = db
 		.select({ status: importItems.status, n: count() })
 		.from(importItems)
 		.where(eq(importItems.importId, row.id))
@@ -95,8 +95,8 @@ const item = z.object({
 	resolution: z.enum(["wishlist", "confirmed", "ignored"]).nullable(),
 });
 
-function getImport(id: string) {
-	const row = db()
+function getImport(db: Db, id: string) {
+	const row = db
 		.select()
 		.from(importsTable)
 		.where(eq(importsTable.id, id))
@@ -124,8 +124,8 @@ const spotifyView = z.object({
 const maskSecret = (v: string | null): string | null =>
 	v ? `${"•".repeat(8)}${v.slice(-4)}` : null;
 
-const spotifyOf = () => {
-	const s = readSettings();
+const spotifyOf = (db: Db) => {
+	const s = readSettings(db);
 	return {
 		spotifyClientId: s.spotifyClientId,
 		spotifyClientSecret: maskSecret(s.spotifyClientSecret),
@@ -146,15 +146,14 @@ export const imports = {
 			}),
 		)
 		.output(z.object({ id: z.string(), job: jobViewSchema }))
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const text = (input.file || input.text || "").trim();
 			if (!input.url && !text)
 				throw new ApiError("BAD_REQUEST", {
 					message: "Paste a link or some text, or pick a file.",
 				});
 			const id = randomUUID();
-			db()
-				.insert(importsTable)
+			db.insert(importsTable)
 				.values({
 					id,
 					name:
@@ -171,25 +170,25 @@ export const imports = {
 					createdAt: new Date(),
 				})
 				.run();
-			return { id, job: enqueue(playlistImport, { importId: id }) };
+			return { id, job: enqueue(db, playlistImport, { importId: id }) };
 		}),
 
 	list: procedure({ auth: true, reads: ["imports", "importItems"] })
 		.output(z.array(importView))
-		.query(() =>
-			db()
+		.query(({ context: { db } }) =>
+			db
 				.select()
 				.from(importsTable)
 				.orderBy(desc(importsTable.createdAt))
 				.limit(30)
 				.all()
-				.map(viewOf),
+				.map((row) => viewOf(db, row)),
 		),
 
 	get: procedure({ auth: true, reads: ["imports", "importItems"] })
 		.input(z.object({ id: z.string() }))
 		.output(importView)
-		.query(({ input }) => viewOf(getImport(input.id))),
+		.query(({ input, context: { db } }) => viewOf(db, getImport(db, input.id))),
 
 	// The tracks of an import in the order they were listed, in windows.
 	items: procedure({
@@ -201,13 +200,12 @@ export const imports = {
 		.input(
 			z.object({ importId: z.string(), status: z.enum(STATUSES).optional() }),
 		)
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const where = and(
 				eq(importItems.importId, input.importId),
 				input.status ? eq(importItems.status, input.status) : undefined,
 			);
-			const rows = database
+			const rows = db
 				.select()
 				.from(importItems)
 				.where(where)
@@ -227,7 +225,7 @@ export const imports = {
 				}
 			>();
 			if (best.length > 0)
-				for (const t of database
+				for (const t of db
 					.select({
 						id: tracks.id,
 						title: tracks.title,
@@ -250,8 +248,7 @@ export const imports = {
 				};
 			});
 			const total =
-				database.select({ n: count() }).from(importItems).where(where).get()
-					?.n ?? 0;
+				db.select({ n: count() }).from(importItems).where(where).get()?.n ?? 0;
 			return {
 				data: data.map((row) => item.parse(row)),
 				total,
@@ -269,13 +266,13 @@ export const imports = {
 			z.object({ id: z.string(), name: z.string().trim().min(1).optional() }),
 		)
 		.output(z.object({ playlistId: z.string(), added: z.number() }))
-		.mutation(({ input }) => {
-			const row = getImport(input.id);
+		.mutation(({ input, context: { db } }) => {
+			const row = getImport(db, input.id);
 			if (row.state !== "ready")
 				throw new ApiError("BAD_REQUEST", {
 					message: "The import is not ready.",
 				});
-			const members = db()
+			const members = db
 				.select()
 				.from(importItems)
 				.where(
@@ -298,15 +295,17 @@ export const imports = {
 					origin: "ui" as const,
 					label: "Playlist import",
 				};
-				const made = db().transaction((tx) => {
+				const made = db.transaction((tx) => {
 					const now = new Date();
 					const node = createNode(
+						db,
 						tx,
 						info,
 						{ parentId: null, kind: "manual", name: input.name ?? row.name },
 						now,
 					);
 					const added = addMembers(
+						db,
 						tx,
 						info,
 						node.id,
@@ -335,8 +334,8 @@ export const imports = {
 	})
 		.input(z.object({ id: z.string() }))
 		.output(z.object({ added: z.number(), existing: z.number() }))
-		.mutation(({ input }) => {
-			const rows = db()
+		.mutation(({ input, context: { db } }) => {
+			const rows = db
 				.select()
 				.from(importItems)
 				.where(
@@ -349,9 +348,8 @@ export const imports = {
 				.all();
 			if (rows.length === 0)
 				throw new ApiError("BAD_REQUEST", { message: "Nothing is missing." });
-			const made = addWants(rows.map(wantOf));
-			db()
-				.update(importItems)
+			const made = addWants(db, rows.map(wantOf));
+			db.update(importItems)
 				.set({ resolution: "wishlist" })
 				.where(
 					inArray(
@@ -370,47 +368,45 @@ export const imports = {
 	})
 		.input(z.object({ itemId: z.number().int() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			if (!slskdConfigured())
+		.mutation(({ input, context: { db } }) => {
+			if (!slskdConfigured(db))
 				throw new ApiError("BAD_REQUEST", {
 					message: new NotConfigured().message,
 				});
-			const row = db()
+			const row = db
 				.select()
 				.from(importItems)
 				.where(eq(importItems.id, input.itemId))
 				.get();
 			if (!row) throw new ApiError("NOT_FOUND");
 			const want = wantOf(row);
-			const made = addWants([want]);
+			const made = addWants(db, [want]);
 			const id =
 				made.ids[0] ??
-				db()
+				db
 					.select({ id: wishlistTable.id })
 					.from(wishlistTable)
 					.where(eq(wishlistTable.key, wantKey(want)))
 					.get()?.id;
 			if (id === undefined) throw new ApiError("INTERNAL_SERVER_ERROR");
-			db()
-				.update(importItems)
+			db.update(importItems)
 				.set({ resolution: "wishlist" })
 				.where(eq(importItems.id, row.id))
 				.run();
-			return enqueue(wishlistJob, { wantIds: [id] });
+			return enqueue(db, wishlistJob, { wantIds: [id] });
 		}),
 
 	// An uncertain match: the same track (it counts as matched), or not (it is missing).
 	confirm: procedure({ auth: true, writes: ["importItems"] })
 		.input(z.object({ itemId: z.number().int(), same: z.boolean() }))
-		.mutation(({ input }) => {
-			const row = db()
+		.mutation(({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(importItems)
 				.where(eq(importItems.id, input.itemId))
 				.get();
 			if (!row) throw new ApiError("NOT_FOUND");
-			db()
-				.update(importItems)
+			db.update(importItems)
 				.set(
 					input.same
 						? { status: "matched", resolution: "confirmed" }
@@ -422,13 +418,13 @@ export const imports = {
 
 	remove: procedure({ auth: true, writes: ["imports", "importItems"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(({ input }) => {
-			db().delete(importsTable).where(eq(importsTable.id, input.id)).run();
+		.mutation(({ input, context: { db } }) => {
+			db.delete(importsTable).where(eq(importsTable.id, input.id)).run();
 		}),
 
 	spotify: procedure({ auth: true, reads: ["settings"] })
 		.output(spotifyView)
-		.query(() => spotifyOf()),
+		.query(({ context: { db } }) => spotifyOf(db)),
 
 	updateSpotify: procedure({ auth: true, writes: ["settings"] })
 		.input(
@@ -439,11 +435,10 @@ export const imports = {
 			}),
 		)
 		.output(spotifyView)
-		.mutation(({ input }) => {
-			readSettings();
+		.mutation(({ input, context: { db } }) => {
+			readSettings(db);
 			const orNull = (v: string | null): string | null => (v ? v : null);
-			db()
-				.update(settingsTable)
+			db.update(settingsTable)
 				.set({
 					...(input.spotifyClientId !== undefined && {
 						spotifyClientId: orNull(input.spotifyClientId),
@@ -455,6 +450,6 @@ export const imports = {
 				})
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return spotifyOf();
+			return spotifyOf(db);
 		}),
 };

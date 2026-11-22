@@ -26,8 +26,8 @@ export interface BackupVerifyResult {
 export default defineJob<BackupVerifyPayload, BackupVerifyResult>({
 	kind: "backup-verify",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const dir = backupDirOf(readSettings());
+	async run({ db, env, payload, signal, progress }) {
+		const dir = backupDirOf(env, readSettings(db));
 		const backup = listLocal(dir).find((item) => item.name === payload.name);
 		if (!backup) throw new Error("That backup is no longer in the folder");
 		const scratch = join(dir, `.verify-${backup.name}.raw`);

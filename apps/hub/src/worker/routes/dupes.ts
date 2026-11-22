@@ -16,7 +16,6 @@ import {
 import dedupe from "../../server/jobs/dedupe.ts";
 import fingerprint from "../../server/jobs/fingerprint.ts";
 import merge from "../../server/jobs/merge.ts";
-import { db } from "../../server/lib/db.ts";
 import { enqueue } from "../../server/services/jobs.ts";
 import { jobViewSchema } from "../../shared/channels.ts";
 
@@ -33,9 +32,8 @@ export const dupes = {
 				state: z.enum(["open", "dismissed"]).default("open"),
 			}),
 		)
-		.query(({ input }) => {
-			const database = db();
-			const groups = database
+		.query(({ input, context: { db } }) => {
+			const groups = db
 				.select()
 				.from(dupeGroups)
 				.where(eq(dupeGroups.state, input.state))
@@ -47,13 +45,13 @@ export const dupes = {
 				.limit(input.limit)
 				.all();
 			const total =
-				database
+				db
 					.select({ n: count() })
 					.from(dupeGroups)
 					.where(eq(dupeGroups.state, input.state))
 					.get()?.n ?? 0;
 			const members = groups.length
-				? database
+				? db
 						.select({
 							groupId: dupeMembers.groupId,
 							id: tracks.id,
@@ -86,7 +84,7 @@ export const dupes = {
 			const ids = members.map((member) => member.id);
 			const paths = new Map(
 				ids.length
-					? database
+					? db
 							.select({
 								trackId: files.trackId,
 								path: sql<string>`min(${files.path})`,
@@ -100,7 +98,7 @@ export const dupes = {
 			);
 			const cueCounts = new Map(
 				ids.length
-					? database
+					? db
 							.select({ trackId: cues.trackId, n: count() })
 							.from(cues)
 							.where(inArray(cues.trackId, ids))
@@ -111,7 +109,7 @@ export const dupes = {
 			);
 			const playlistCounts = new Map(
 				ids.length
-					? database
+					? db
 							.select({ trackId: playlistTracks.trackId, n: count() })
 							.from(playlistTracks)
 							.where(inArray(playlistTracks.trackId, ids))
@@ -158,9 +156,8 @@ export const dupes = {
 	status: procedure({
 		auth: true,
 		reads: ["dupeGroups", "fingerprints"],
-	}).query(async () => {
-		const database = db();
-		const states = database
+	}).query(async ({ context: { db } }) => {
+		const states = db
 			.select({ state: dupeGroups.state, n: count() })
 			.from(dupeGroups)
 			.groupBy(dupeGroups.state)
@@ -168,8 +165,7 @@ export const dupes = {
 		return {
 			open: states.find((each) => each.state === "open")?.n ?? 0,
 			dismissed: states.find((each) => each.state === "dismissed")?.n ?? 0,
-			fingerprints:
-				database.select({ n: count() }).from(fingerprints).get()?.n ?? 0,
+			fingerprints: db.select({ n: count() }).from(fingerprints).get()?.n ?? 0,
 			fpcalc: await binaryAvailable("fpcalc", "-version"),
 		};
 	}),
@@ -177,18 +173,17 @@ export const dupes = {
 	// Fingerprints (when fpcalc is there) and then the three-tier search over the library.
 	run: procedure({ auth: true, writes: ["dupeGroups", "fingerprints", "jobs"] })
 		.output(jobViewSchema)
-		.mutation(async () =>
+		.mutation(async ({ context: { db } }) =>
 			(await binaryAvailable("fpcalc", "-version"))
-				? enqueue(fingerprint, { afterwards: {} })
-				: enqueue(dedupe, {}),
+				? enqueue(db, fingerprint, { afterwards: {} })
+				: enqueue(db, dedupe, {}),
 		),
 
 	// "These are not duplicates": the group stays dismissed through later runs.
 	dismiss: procedure({ auth: true, writes: ["dupeGroups"] })
 		.input(z.object({ id: z.number().int() }))
-		.mutation(({ input }) => {
-			db()
-				.update(dupeGroups)
+		.mutation(({ input, context: { db } }) => {
+			db.update(dupeGroups)
 				.set({ state: "dismissed", updatedAt: new Date() })
 				.where(eq(dupeGroups.id, input.id))
 				.run();
@@ -196,9 +191,8 @@ export const dupes = {
 
 	restore: procedure({ auth: true, writes: ["dupeGroups"] })
 		.input(z.object({ id: z.number().int() }))
-		.mutation(({ input }) => {
-			db()
-				.update(dupeGroups)
+		.mutation(({ input, context: { db } }) => {
+			db.update(dupeGroups)
 				.set({ state: "open", updatedAt: new Date() })
 				.where(eq(dupeGroups.id, input.id))
 				.run();
@@ -214,14 +208,14 @@ export const dupes = {
 			}),
 		)
 		.output(z.object({ keeperId: z.string(), keeperReason: z.string() }))
-		.mutation(({ input }) => {
-			const group = db()
+		.mutation(({ input, context: { db } }) => {
+			const group = db
 				.select()
 				.from(dupeGroups)
 				.where(eq(dupeGroups.id, input.id))
 				.get();
 			if (!group) throw new ApiError("NOT_FOUND");
-			const member = db()
+			const member = db
 				.select()
 				.from(dupeMembers)
 				.where(
@@ -232,8 +226,7 @@ export const dupes = {
 				)
 				.get();
 			if (!member) throw new ApiError("NOT_FOUND");
-			db()
-				.update(dupeGroups)
+			db.update(dupeGroups)
 				.set({
 					keeperId: input.trackId,
 					keeperReason: input.reason ?? "chosen by you",
@@ -260,5 +253,5 @@ export const dupes = {
 			}),
 		)
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(merge, input)),
+		.mutation(({ input, context: { db } }) => enqueue(db, merge, input)),
 };

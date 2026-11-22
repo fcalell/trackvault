@@ -2,7 +2,6 @@ import { procedure } from "virtual:slotform-procedure";
 import { z } from "@slotform/api/schema";
 import { inArray } from "@slotform/db/orm";
 import { tracks } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
 import { mintMediaToken } from "../../server/lib/media-token.ts";
 
 export const media = {
@@ -19,8 +18,8 @@ export const media = {
 				expiresAt: z.number(),
 			}),
 		)
-		.mutation(({ input }) => {
-			const rows = db()
+		.mutation(({ input, context: { db, env } }) => {
+			const rows = db
 				.select({ id: tracks.id })
 				.from(tracks)
 				.where(inArray(tracks.id, input.ids))
@@ -28,7 +27,7 @@ export const media = {
 			const tokens: Record<string, string> = {};
 			let expiresAt = 0;
 			for (const row of rows) {
-				const minted = mintMediaToken(row.id);
+				const minted = mintMediaToken(env, row.id);
 				tokens[row.id] = minted.token;
 				expiresAt = minted.expiresAt;
 			}

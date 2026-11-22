@@ -1,5 +1,4 @@
 import { CHUNK, openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { getPlaylist, removeMembers } from "../lib/playlists.ts";
 import { statement } from "../lib/raw.ts";
@@ -16,13 +15,14 @@ export interface PlaylistRemovePayload {
 export default defineJob<PlaylistRemovePayload, { removed: number }>({
 	kind: "playlist-remove",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const playlist = getPlaylist(payload.playlistId);
+	async run({ db, id, payload, signal, progress }) {
+		const playlist = getPlaylist(db, payload.playlistId);
 		if (!playlist) throw new Error("That playlist is gone");
 		const rows = payload.ids
 			? payload.ids
 			: (
 					statement(
+						db,
 						"SELECT track_id FROM playlist_tracks WHERE playlist_id = @id",
 					).all({ id: payload.playlistId }) as { track_id: string }[]
 				)
@@ -33,14 +33,15 @@ export default defineJob<PlaylistRemovePayload, { removed: number }>({
 			origin: "ui" as const,
 			label: `Remove from ${playlist.name}`,
 		};
-		openBatch(info);
+		openBatch(db, info);
 		let removed = 0;
 		progress(0, rows.length, "Removing tracks");
 		for (let i = 0; i < rows.length; i += CHUNK) {
 			signal.throwIfAborted();
 			const group = rows.slice(i, i + CHUNK);
-			db().transaction((tx) => {
+			db.transaction((tx) => {
 				removed += removeMembers(
+					db,
 					tx,
 					info,
 					payload.playlistId,

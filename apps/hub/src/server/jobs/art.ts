@@ -3,7 +3,6 @@ import { ISSUE } from "@trackvault/core/issues";
 import { lookupAll } from "@trackvault/core/providers";
 import { buildProviders, factsOf } from "../lib/autotag.ts";
 import { writeTrackFiles } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { statement } from "../lib/raw.ts";
 import {
@@ -40,11 +39,11 @@ export default defineJob<ArtPayload, ArtResult>({
 	kind: "art",
 	concurrency: 1,
 	maxAttempts: 5,
-	async run({ payload, signal, progress }) {
-		const settings = readSettings();
+	async run({ db, payload, signal, progress }) {
+		const settings = readSettings(db);
 		const root = settings.libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
-		const set = buildProviders(settings);
+		const set = buildProviders(db, settings);
 		const result: ArtResult = { embedded: 0, kept: 0, notFound: 0, failed: 0 };
 		if (set.providers.length === 0) {
 			const skipped = "No provider is ready (see Settings, Auto-tag)";
@@ -52,13 +51,14 @@ export default defineJob<ArtPayload, ArtResult>({
 			return { ...result, skipped };
 		}
 		const ids = payload.tracks
-			? selectedIds(payload.tracks)
+			? selectedIds(db, payload.tracks)
 			: (
 					statement(
+						db,
 						`SELECT id FROM tracks WHERE (issues & ${ISSUE.noArt}) != 0 AND (issues & ${ISSUE.quarantined}) = 0 ORDER BY seq`,
 					).all() as Array<{ id: string }>
 				).map((row) => row.id);
-		const files = primaryFiles(ids);
+		const files = primaryFiles(db, ids);
 		const policy = { minSide: settings.artMinSide };
 		const total = ids.length;
 		let handled = 0;
@@ -69,6 +69,7 @@ export default defineJob<ArtPayload, ArtResult>({
 			cover?: { source?: string; width: number; height: number },
 		): void => {
 			statement(
+				db,
 				`INSERT OR REPLACE INTO art_checks (track_id, result, source, width, height, checked_at)
 				 VALUES (@t, @r, @s, @w, @h, @at)`,
 			).run({
@@ -80,7 +81,7 @@ export default defineJob<ArtPayload, ArtResult>({
 				at: Date.now(),
 			});
 		};
-		for (const row of eachTrack(ids)) {
+		for (const row of eachTrack(db, ids)) {
 			signal.throwIfAborted();
 			handled++;
 			progress(handled, total);
@@ -88,6 +89,7 @@ export default defineJob<ArtPayload, ArtResult>({
 			if (!file) continue;
 			if (!payload.force) {
 				const last = statement(
+					db,
 					"SELECT checked_at AS at FROM art_checks WHERE track_id = @t",
 				).get({ t: row.id }) as { at: number } | undefined;
 				if (row.hasArt || (last && Date.now() - last.at < RETRY_AFTER_MS)) {
@@ -111,6 +113,7 @@ export default defineJob<ArtPayload, ArtResult>({
 				const picture = await resizeCover(best.cover, 1000);
 				const written = { written: 0, failed: 0, errors: [] as string[] };
 				await writeTrackFiles(
+					db,
 					root,
 					row.id,
 					{ picture: { mime: picture.mime, data: picture.data } },
@@ -121,9 +124,10 @@ export default defineJob<ArtPayload, ArtResult>({
 					continue;
 				}
 				let version = 0;
-				db().transaction((tx) => {
-					version = bumpVersion(tx);
+				db.transaction((tx) => {
+					version = bumpVersion(db, tx);
 					statement(
+						db,
 						`UPDATE tracks SET has_art = 1, issues = issues & ~${ISSUE.noArt}, updated_at = @now, version = @v WHERE id = @id`,
 					).run({ now: Date.now(), v: version, id: row.id });
 					void tx;

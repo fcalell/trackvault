@@ -2,7 +2,6 @@ import { procedure } from "virtual:slotform-procedure";
 import { z } from "@slotform/api/schema";
 import { asc, count, desc, eq } from "@slotform/db/orm";
 import { jobs, previews as previewsTable, tracks } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
 import { toView } from "../../server/services/jobs.ts";
 
 const KINDS = ["rules", "unify", "organise"] as const;
@@ -19,8 +18,8 @@ export const previews = {
 				fields: z.array(z.enum(FIELDS)).optional(),
 			}),
 		)
-		.query(({ input }) => {
-			const rows = db()
+		.query(({ input, context: { db } }) => {
+			const rows = db
 				.select()
 				.from(jobs)
 				.where(eq(jobs.kind, input.kind))
@@ -42,9 +41,9 @@ export const previews = {
 				.slice(0, planned)
 				.find((each) => modeOf(each) === "apply" && ofFields(each));
 			return {
-				job: toView(row),
+				job: toView(db, row),
 				result: (row.result ?? null) as unknown,
-				apply: applying ? toView(applying) : null,
+				apply: applying ? toView(db, applying) : null,
 			};
 		}),
 
@@ -56,9 +55,8 @@ export const previews = {
 		reads: ["previews"],
 	})
 		.input(z.object({ jobId: z.string() }))
-		.query(({ input }) => {
-			const database = db();
-			const data = database
+		.query(({ input, context: { db } }) => {
+			const data = db
 				.select({
 					row: previewsTable,
 					title: tracks.title,
@@ -82,7 +80,7 @@ export const previews = {
 					after: row.after,
 				}));
 			const total =
-				database
+				db
 					.select({ n: count() })
 					.from(previewsTable)
 					.where(eq(previewsTable.jobId, input.jobId))

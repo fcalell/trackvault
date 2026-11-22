@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "@slotform/db/orm";
 import { applyOutcome, type InboxItem, nextStep } from "@trackvault/core/inbox";
 import { inboxItems } from "../../../schema/index.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import { activeRules } from "../rules.ts";
 import { readSettings } from "../settings.ts";
 import { loadTaxonomies } from "../taxonomy.ts";
@@ -9,12 +9,13 @@ import { discoverInbox } from "./discover.ts";
 import { type ItemRow, patchItem, stepsOf } from "./items.ts";
 import { fileExists, HANDLERS, type StepEnv } from "./steps.ts";
 
-export function buildEnv(root: string, signal: AbortSignal): StepEnv {
+export function buildEnv(db: Db, root: string, signal: AbortSignal): StepEnv {
 	return {
+		db,
 		root,
-		settings: readSettings(),
-		rules: activeRules(),
-		taxonomies: loadTaxonomies(),
+		settings: readSettings(db),
+		rules: activeRules(db),
+		taxonomies: loadTaxonomies(db),
 		signal,
 	};
 }
@@ -34,6 +35,7 @@ export async function advanceItem(
 	initial: ItemRow,
 	env: StepEnv,
 ): Promise<ItemRow> {
+	const { db } = env;
 	let row = initial;
 	for (;;) {
 		env.signal.throwIfAborted();
@@ -42,16 +44,16 @@ export async function advanceItem(
 		if (next.kind === "stopped") return row;
 		if (next.kind === "failed") {
 			const error = stepsOf(row)[next.step]?.error ?? "A step failed";
-			patchItem(row.id, { state: "failed", error });
+			patchItem(db, row.id, { state: "failed", error });
 			return { ...row, state: "failed", error };
 		}
 		if (next.kind === "wait-approval") {
 			if (row.state !== "awaiting-approval")
-				patchItem(row.id, { state: "awaiting-approval", error: null });
+				patchItem(db, row.id, { state: "awaiting-approval", error: null });
 			return { ...row, state: "awaiting-approval" };
 		}
 		if (!(await fileExists(row, env))) {
-			patchItem(row.id, { state: "failed", error: "The file is gone" });
+			patchItem(db, row.id, { state: "failed", error: "The file is gone" });
 			return { ...row, state: "failed", error: "The file is gone" };
 		}
 		const step = next.step.id;
@@ -76,7 +78,7 @@ export async function advanceItem(
 			state: updated.state,
 			error: failed,
 		};
-		patchItem(row.id, patch);
+		patchItem(db, row.id, patch);
 		row = { ...row, ...patch };
 	}
 }
@@ -99,13 +101,14 @@ export interface PassResult {
 // are advanced a few at a time; the heavy steps (hash, fingerprint, the cutoff
 // check) are I/O and child processes.
 export async function runPass(
+	db: Db,
 	root: string,
 	signal: AbortSignal,
 	progress: (done: number, total: number, message: string) => void,
 ): Promise<PassResult> {
 	progress(0, 0, "Looking in the inbox");
-	const found = await discoverInbox(root, signal);
-	const rows = db()
+	const found = await discoverInbox(db, root, signal);
+	const rows = db
 		.select()
 		.from(inboxItems)
 		.where(inArray(inboxItems.state, ["queued", "processing"]))
@@ -123,7 +126,7 @@ export async function runPass(
 		replace: [],
 		reject: [],
 	};
-	const env = buildEnv(root, signal);
+	const env = buildEnv(db, root, signal);
 	progress(0, rows.length, "Running the pipeline");
 	let next = 0;
 	const lane = async (): Promise<void> => {
@@ -160,9 +163,9 @@ function collect(row: ItemRow, env: StepEnv, result: PassResult): void {
 }
 
 // Items the owner pressed Retry on: failed steps are forgotten and the item runs again.
-export function retryItems(ids: readonly string[]): number {
+export function retryItems(db: Db, ids: readonly string[]): number {
 	let n = 0;
-	for (const row of db()
+	for (const row of db
 		.select()
 		.from(inboxItems)
 		.where(
@@ -172,7 +175,7 @@ export function retryItems(ids: readonly string[]): number {
 		const steps = stepsOf(row);
 		for (const [id, step] of Object.entries(steps))
 			if (step.status === "failed") delete steps[id as keyof typeof steps];
-		patchItem(row.id, { state: "queued", steps, error: null });
+		patchItem(db, row.id, { state: "queued", steps, error: null });
 		n++;
 	}
 	return n;

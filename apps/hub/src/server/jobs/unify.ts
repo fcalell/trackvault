@@ -34,9 +34,11 @@ export interface UnifyResult {
 export default defineJob<UnifyPayload, UnifyResult>({
 	kind: "unify",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const taxonomies = loadTaxonomies();
-		const ids = payload.tracks ? selectedIds(payload.tracks) : allTrackIds();
+	async run({ db, id, payload, signal, progress }) {
+		const taxonomies = loadTaxonomies(db);
+		const ids = payload.tracks
+			? selectedIds(db, payload.tracks)
+			: allTrackIds(db);
 		const total = ids.length;
 		const result: UnifyResult = {
 			mode: payload.mode,
@@ -46,12 +48,12 @@ export default defineJob<UnifyPayload, UnifyResult>({
 		};
 		const writer =
 			payload.mode === "preview"
-				? new PreviewWriter(id, "unify", payload.fields)
+				? new PreviewWriter(db, id, "unify", payload.fields)
 				: undefined;
 		progress(0, total, "Reading tracks");
 
 		function* patches(): Generator<{ id: string; patch: TagValues }> {
-			for (const row of eachTrack(ids)) {
+			for (const row of eachTrack(db, ids)) {
 				signal.throwIfAborted();
 				result.scanned++;
 				if (result.scanned % 1000 === 0)
@@ -93,11 +95,11 @@ export default defineJob<UnifyPayload, UnifyResult>({
 			origin: "rule" as const,
 			label: "Tidy spellings",
 		};
-		openBatch(info);
-		const applied = applyPatches(patches(), info, { signal });
+		openBatch(db, info);
+		const applied = applyPatches(db, patches(), info, { signal });
 		result.tracks = applied.tracks;
 		result.fields = applied.fields;
-		const written = await flushTagWrites(id, {
+		const written = await flushTagWrites(db, id, {
 			signal,
 			progress: (done, of, message) => progress(done, of, message),
 		});

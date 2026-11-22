@@ -11,17 +11,16 @@ import {
 	genres,
 	labelAliases,
 } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 
 export type AliasField = "genre" | "artist" | "label";
 
 // The genres a library starts with: core's seed taxonomy, once. The owner's own
 // additions and aliases are kept (the seed never runs over a table with rows).
-export function ensureGenres(): void {
-	const database = db();
-	const any = database.select({ id: genres.id }).from(genres).limit(1).get();
+export function ensureGenres(db: Db): void {
+	const any = db.select({ id: genres.id }).from(genres).limit(1).get();
 	if (any) return;
-	database.transaction((tx) => {
+	db.transaction((tx) => {
 		const now = new Date();
 		for (const entry of SEED_GENRES) {
 			const row = tx
@@ -59,9 +58,8 @@ export interface Taxonomies {
 }
 
 // The three taxonomies as the database holds them now.
-export function loadTaxonomies(): Taxonomies {
-	const database = db();
-	const genreRows = database
+export function loadTaxonomies(db: Db): Taxonomies {
+	const genreRows = db
 		.select({ name: genres.name, alias: genreAliases.alias })
 		.from(genres)
 		.leftJoin(genreAliases, sql`${genreAliases.genreId} = ${genres.id}`)
@@ -70,7 +68,7 @@ export function loadTaxonomies(): Taxonomies {
 		table: typeof artistAliases | typeof labelAliases,
 	): TaxonomyEntry[] =>
 		entriesOf(
-			database
+			db
 				.select({ name: table.canonical, alias: table.alias })
 				.from(table)
 				.all(),

@@ -47,7 +47,7 @@ apps/hub/            the Slotform app (node target, sqlite, auth, api, vite, rea
   src/server/lib/inbox/  the inbox pipeline: discover (Inbox/ folder to items), steps (core INBOX_PIPELINE handlers),
                      run (advance, auto-approve), approve (file into the library, replace, reject)
   src/server/lib/    autotag (providers from settings, cache, plan), proposals, art (thumbnails), analysis (niced ffmpeg), sets
-                     (suggestions), stats (panel aggregates), db handle and pragmas, slskd client/search/downloads/wishlist/playlist-import, scan pipeline (walk, worker pool, batched apply), track fields,
+                     (suggestions), stats (panel aggregates), db types, env vars (env), slskd client/search/downloads/wishlist/playlist-import, scan pipeline (walk, worker pool, batched apply), track fields,
                      library-query (the one `where`, list, facets), peaks (ffmpeg), changes (every library
                      write: chunked, logged, undoable), file-ops (recorded file moves), fs-lock (scan and
                      file-moving jobs do not overlap), previews, taxonomy, rules, health, playlists (tree, members,
@@ -94,6 +94,11 @@ pnpm --filter hub exec slotform db generate   # the migration for a schema chang
 - Every bulk or slow operation is a job (`src/server/jobs/<kind>.ts`), safe to run twice.
 - A hot write path uses the prepared statements in `src/server/lib/raw.ts`; the rest uses Drizzle
   through `@slotform/db/orm`.
+- The database reaches code one way per caller: a procedure takes `ctx.db`; a service calls `jobContext()`
+  once per unit of work; the `jobs` service hands each run the `db` and `env` of one `jobContext()`; a lib
+  helper takes `db` (or `tx`) first and never opens one. `lib/db.ts` holds only the `Db` and `Tx` types. The
+  env reaches lib code as a parameter; `lib/env.ts` reads its vars (`dbFile`, `dataDir`, `authSecret`). Only
+  `scripts/` and `src/bin/` open a client or read `process.env`.
 - The hub deploys as a bundle (`docs/deploy.md`): a worker thread is `new Worker(new URL("./x.ts", import.meta.url))` and a directory of
   modules is `loadModules(new URL("../jobs/", import.meta.url))`, both bundled by `slotform build`; never read a file by a path relative to a module in server code.
 - A Slotform gap is recorded, not patched: see `.project_management/revamp-plan.md` §10.

@@ -1,4 +1,5 @@
 import type { CueEntry, TrackField } from "@trackvault/core/sync";
+import type { Db } from "../db.ts";
 import { statement } from "../raw.ts";
 import type { TagKey, TrackRow } from "../track-fields.ts";
 
@@ -71,10 +72,14 @@ export const asWire = (
 
 export const tagKeyOf = (field: string): TagKey => field as TagKey;
 
-export function tracksById(ids: readonly string[]): Map<string, TrackRow> {
+export function tracksById(
+	db: Db,
+	ids: readonly string[],
+): Map<string, TrackRow> {
 	const out = new Map<string, TrackRow>();
 	for (let i = 0; i < ids.length; i += 800) {
 		const rows = statement(
+			db,
 			"SELECT * FROM tracks WHERE id IN (SELECT value FROM json_each(@ids))",
 		).all({ ids: JSON.stringify(ids.slice(i, i + 800)) }) as Array<
 			Record<string, unknown>
@@ -105,10 +110,14 @@ function rowFromRaw(raw: Record<string, unknown>): TrackRow {
 	return out as unknown as TrackRow;
 }
 
-export function tagNamesOf(ids: readonly string[]): Map<string, string[]> {
+export function tagNamesOf(
+	db: Db,
+	ids: readonly string[],
+): Map<string, string[]> {
 	const out = new Map<string, string[]>();
 	for (let i = 0; i < ids.length; i += 800) {
 		const rows = statement(
+			db,
 			`SELECT tt.track_id AS id, t.name AS name FROM track_tags tt JOIN tags t ON t.id = tt.tag_id
 			 WHERE tt.track_id IN (SELECT value FROM json_each(@ids))`,
 		).all({ ids: JSON.stringify(ids.slice(i, i + 800)) }) as Array<{
@@ -127,10 +136,14 @@ export function tagNamesOf(ids: readonly string[]): Map<string, string[]> {
 export const signatureOf = (cue: CueEntry): string =>
 	`${cue.kind}:${cue.startMs}:${cue.endMs ?? ""}:${cue.color ?? ""}:${cue.comment ?? ""}`;
 
-export function cuesOf(ids: readonly string[]): Map<string, CueEntry[]> {
+export function cuesOf(
+	db: Db,
+	ids: readonly string[],
+): Map<string, CueEntry[]> {
 	const out = new Map<string, CueEntry[]>();
 	for (let i = 0; i < ids.length; i += 800) {
 		const rows = statement(
+			db,
 			`SELECT track_id AS id, kind, start_ms AS startMs, end_ms AS endMs, color,
 				color_table_index AS colorTableIndex, comment, active_loop AS activeLoop, beat_loop_size AS beatLoopSize
 			 FROM cues WHERE track_id IN (SELECT value FROM json_each(@ids)) ORDER BY track_id, idx`,
@@ -148,7 +161,7 @@ export function cuesOf(ids: readonly string[]): Map<string, CueEntry[]> {
 
 // The ANLZ files a track has, newest per kind, those of other devices first (the
 // device that made them needs nothing back).
-export function analysisOf(ids: readonly string[], deviceId: string) {
+export function analysisOf(db: Db, ids: readonly string[], deviceId: string) {
 	const out = new Map<
 		string,
 		Array<{
@@ -160,6 +173,7 @@ export function analysisOf(ids: readonly string[], deviceId: string) {
 	>();
 	for (let i = 0; i < ids.length; i += 800) {
 		const rows = statement(
+			db,
 			`SELECT track_id AS trackId, kind, hash, size FROM track_analysis
 			 WHERE track_id IN (SELECT value FROM json_each(@ids)) AND device_id != @d ORDER BY at DESC`,
 		).all({

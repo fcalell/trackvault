@@ -2,7 +2,6 @@ import { eq } from "@slotform/db/orm";
 import { matchWants, type WantMatch } from "@trackvault/core/playlist-import";
 import type { Want } from "@trackvault/core/wishlist";
 import { importItems, imports } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { hubLibraryIndex } from "../lib/library-index.ts";
 import { type ImportInput, parseInput } from "../lib/playlist-import.ts";
@@ -30,17 +29,15 @@ export default defineJob<PlaylistImportPayload, PlaylistImportResult>({
 	kind: "playlist-import",
 	concurrency: 1,
 	maxAttempts: 1,
-	async run({ payload, signal, progress }) {
-		const database = db();
-		const row = database
+	async run({ db, payload, signal, progress }) {
+		const row = db
 			.select()
 			.from(imports)
 			.where(eq(imports.id, payload.importId))
 			.get();
 		if (!row) throw new Error("That import is gone");
 		const fail = (message: string): never => {
-			database
-				.update(imports)
+			db.update(imports)
 				.set({ state: "failed", error: message, input: null })
 				.where(eq(imports.id, row.id))
 				.run();
@@ -55,7 +52,7 @@ export default defineJob<PlaylistImportPayload, PlaylistImportResult>({
 		progress(0, 0, "Reading the playlist");
 		let parsed: Awaited<ReturnType<typeof parseInput>>;
 		try {
-			parsed = await parseInput(input, readSettings());
+			parsed = await parseInput(input, readSettings(db));
 		} catch (error) {
 			return fail(error instanceof Error ? error.message : String(error));
 		}
@@ -73,7 +70,7 @@ export default defineJob<PlaylistImportPayload, PlaylistImportResult>({
 		for (let i = 0; i < wants.length; i += CHUNK) {
 			signal.throwIfAborted();
 			const group = wants.slice(i, i + CHUNK);
-			const m = await matchWants(group, hubLibraryIndex);
+			const m = await matchWants(group, hubLibraryIndex(db));
 			for (const want of group) status.set(want, "missing");
 			for (const each of m.otherVersions) {
 				status.set(each.want, "other-version");
@@ -101,7 +98,7 @@ export default defineJob<PlaylistImportPayload, PlaylistImportResult>({
 			uncertain: 0,
 			otherVersion: 0,
 		};
-		database.transaction((tx) => {
+		db.transaction((tx) => {
 			tx.delete(importItems).where(eq(importItems.importId, row.id)).run();
 			for (const [pos, want] of wants.entries()) {
 				const s = status.get(want) ?? "missing";

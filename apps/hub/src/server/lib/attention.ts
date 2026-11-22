@@ -1,3 +1,4 @@
+import type { Db } from "./db.ts";
 import { statement } from "./raw.ts";
 
 // Inbox items the owner acts on: ready to approve, or held back (a duplicate, a
@@ -26,8 +27,9 @@ const waiting = INBOX_WAITING_STATES.map((state) => `'${state}'`).join(", ");
 // Every count is a range of one index on its state: inbox_items_state_idx,
 // proposals_review_idx, conflicts_state_idx, dupe_groups_state_idx and jobs_state_idx.
 // The backup is the newest job of its kind.
-export function attention(): Attention {
+export function attention(db: Db): Attention {
 	const row = statement(
+		db,
 		`SELECT
 			(SELECT count(*) FROM inbox_items WHERE state IN (${waiting})) AS inbox,
 			(SELECT count(DISTINCT track_id) FROM proposals WHERE state IN ('pending', 'accepted')) AS review,

@@ -5,7 +5,9 @@ import {
 	expired,
 	type RetentionPolicy,
 } from "@trackvault/core/backup";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
+import { dbFile } from "../env.ts";
+import { client } from "../raw.ts";
 import type { SettingsRow } from "../settings.ts";
 import { checkDatabaseOffThread } from "./check.ts";
 import {
@@ -19,26 +21,8 @@ import {
 	writeMeta,
 } from "./files.ts";
 
-// better-sqlite3's connection behind the drizzle handle: its online backup copies
-// the database page by page while the hub keeps reading and writing it.
-interface BackupApi {
-	backup(
-		destination: string,
-		options?: {
-			progress?: (info: {
-				totalPages: number;
-				remainingPages: number;
-			}) => number;
-		},
-	): Promise<unknown>;
-}
-const connection = (): BackupApi =>
-	(db() as unknown as { $client: BackupApi }).$client;
-
-export function backupDirOf(settings: SettingsRow): string {
-	const file = process.env.DB_FILE;
-	if (!file) throw new Error("DB_FILE is not set");
-	return settings.backupDir || defaultBackupDir(file);
+export function backupDirOf(env: unknown, settings: SettingsRow): string {
+	return settings.backupDir || defaultBackupDir(dbFile(env));
 }
 
 export const policyOf = (s: SettingsRow): RetentionPolicy => ({
@@ -62,26 +46,27 @@ export interface MakeOptions {
 // file proved to unpack to the same bytes. Nothing reaches the final name unless
 // every step passed; a failure leaves no half file behind.
 export async function makeBackup(
+	db: Db,
+	env: unknown,
 	settings: SettingsRow,
 	options: MakeOptions,
 ): Promise<BackupMeta> {
-	const dir = backupDirOf(settings);
+	const dir = backupDirOf(env, settings);
 	mkdirSync(dir, { recursive: true });
 	const at = new Date();
 	const name = backupName(at, settings.backupCompression);
 	const scratch = join(dir, `.${name}.raw`);
 	const final = join(dir, name);
-	const dbFile = process.env.DB_FILE as string;
 	try {
 		// Room for the copy and the packed file, with a margin.
-		const need = statSync(dbFile).size * 2.2;
+		const need = statSync(dbFile(env)).size * 2.2;
 		const stat = statfsSync(dir);
 		if (stat.bavail * stat.bsize < need)
 			throw new Error(
 				`Not enough free space in ${dir} for a backup (about ${Math.ceil(need / 1e6)} MB needed)`,
 			);
 		options.progress(0, 0, "Copying the database");
-		await connection().backup(scratch, {
+		await client(db).backup(scratch, {
 			progress: ({ totalPages, remainingPages }) => {
 				options.signal.throwIfAborted();
 				options.progress(
@@ -144,8 +129,8 @@ export async function makeBackup(
 }
 
 // Removes the local backups the policy lets go of; returns their names.
-export function pruneLocal(settings: SettingsRow): string[] {
-	const items = listLocal(backupDirOf(settings));
+export function pruneLocal(env: unknown, settings: SettingsRow): string[] {
+	const items = listLocal(backupDirOf(env, settings));
 	// With no backup known to be good, nothing is let go.
 	if (!items.some((item) => item.meta?.verified !== false)) return [];
 	const gone = expired(

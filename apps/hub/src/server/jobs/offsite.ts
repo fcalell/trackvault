@@ -12,7 +12,7 @@ import {
 	uploadBackup,
 	writeManifest,
 } from "../lib/backup/offsite.ts";
-import { db } from "../lib/db.ts";
+import type { Db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { readSettings } from "../lib/settings.ts";
 
@@ -41,8 +41,8 @@ export default defineJob<OffsitePayload, OffsiteResult>({
 	kind: "offsite",
 	concurrency: 1,
 	maxAttempts: 5,
-	async run({ payload, signal, progress }) {
-		let settings = readSettings();
+	async run({ db, env, payload, signal, progress }) {
+		let settings = readSettings(db);
 		if (!offsiteConfigured(settings))
 			throw new Error("Offsite storage is not set up");
 		const remote = connect(settings);
@@ -57,11 +57,11 @@ export default defineJob<OffsitePayload, OffsiteResult>({
 		};
 		if (payload.database) {
 			progress(0, 0, "Sending database backups");
-			const local = listLocal(backupDirOf(settings));
+			const local = listLocal(backupDirOf(env, settings));
 			for (const [index, backup] of local.entries()) {
 				signal.throwIfAborted();
 				progress(index, local.length, `Sending ${backup.name}`);
-				if (await uploadBackup(remote, backup, signal)) result.databases++;
+				if (await uploadBackup(db, remote, backup, signal)) result.databases++;
 			}
 			if (settings.offsitePrune)
 				result.pruned = await pruneRemote(remote, settings, signal);
@@ -70,12 +70,12 @@ export default defineJob<OffsitePayload, OffsiteResult>({
 			const root = settings.libraryRoot;
 			if (!root) throw new Error("The library folder is not set");
 			progress(0, 0, "Comparing the library with the bucket");
-			const synced = await syncLibrary(remote, {
+			const synced = await syncLibrary(db, remote, {
 				root,
 				signal,
 				progress,
 				refreshLimit: () => {
-					settings = readSettings();
+					settings = readSettings(db);
 					remote.limiter.setRate(settings.offsiteBandwidthKbps * 1024);
 				},
 			});
@@ -95,7 +95,7 @@ export default defineJob<OffsitePayload, OffsiteResult>({
 			}
 		} else if (payload.database) {
 			// A database-only run keeps the manifest's list of backups current.
-			result.manifest = await refreshManifestBackups(remote, signal);
+			result.manifest = await refreshManifestBackups(db, remote, signal);
 		}
 		progress(
 			1,
@@ -111,17 +111,18 @@ export default defineJob<OffsitePayload, OffsiteResult>({
 // Without a library pass the manifest still gains the new backups: the files it
 // lists are what the tables say are in the bucket.
 async function refreshManifestBackups(
+	db: Db,
 	remote: ReturnType<typeof connect>,
 	signal: AbortSignal,
 ): Promise<number> {
 	const have = new Map(
-		db()
+		db
 			.select()
 			.from(offsiteObjects)
 			.all()
 			.map((row) => [row.key, row.fileHash] as const),
 	);
-	const present = libraryRows().filter(
+	const present = libraryRows(db).filter(
 		(row) => have.get(rk(remote, objectKeyOf(row))) === row.fileHash,
 	);
 	return writeManifest(remote, present, signal);

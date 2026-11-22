@@ -10,8 +10,8 @@ export interface TagFlushPayload {
 export default defineJob<TagFlushPayload, { written: number; failed: number }>({
 	kind: "tag-flush",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const result = await flushTagWrites(payload.batchId, {
+	async run({ db, payload, signal, progress }) {
+		const result = await flushTagWrites(db, payload.batchId, {
 			signal,
 			progress: (done, total, message) => progress(done, total, message),
 		});

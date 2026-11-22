@@ -15,7 +15,7 @@ import { INBOX_PIPELINE } from "@trackvault/core/inbox";
 import { inboxItems, settings as settingsTable } from "../../schema/index.ts";
 import inboxApprove from "../../server/jobs/inbox-approve.ts";
 import { INBOX_WAITING_STATES } from "../../server/lib/attention.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import {
 	effectiveTags,
 	getItem,
@@ -69,9 +69,9 @@ const whereOf = (filter: InboxFilter): SQL | undefined =>
 		filter.group ? STATES_OF_FILTER[filter.group] : OPEN,
 	);
 
-function idsOf(selection: z.infer<typeof itemsInput>): string[] {
+function idsOf(db: Db, selection: z.infer<typeof itemsInput>): string[] {
 	if ("ids" in selection) return selection.ids;
-	return db()
+	return db
 		.select({ id: inboxItems.id })
 		.from(inboxItems)
 		.where(
@@ -159,8 +159,8 @@ const settingsView = z.object({
 	inboxAcousticPercent: z.number(),
 });
 
-const settingsOf = () => {
-	const s = readSettings();
+const settingsOf = (db: Db) => {
+	const s = readSettings(db);
 	return {
 		inboxAutoApprove: s.inboxAutoApprove,
 		inboxAutoReplace: s.inboxAutoReplace,
@@ -187,10 +187,9 @@ export const inbox = {
 		reads: ["inboxItems"],
 	})
 		.input(inboxFilter)
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const where = whereOf(input);
-			const data = database
+			const data = db
 				.select()
 				.from(inboxItems)
 				.where(where)
@@ -200,16 +199,15 @@ export const inbox = {
 				.all()
 				.map(asListRow);
 			const total =
-				database.select({ n: count() }).from(inboxItems).where(where).get()
-					?.n ?? 0;
+				db.select({ n: count() }).from(inboxItems).where(where).get()?.n ?? 0;
 			return { data, total, offset: input.offset };
 		}),
 
 	// How many items stand in each group, for the filter's counts.
 	counts: procedure({ auth: true, reads: ["inboxItems"] })
 		.output(z.record(z.enum(INBOX_GROUPS), z.number()))
-		.query(() => {
-			const rows = db()
+		.query(({ context: { db } }) => {
+			const rows = db
 				.select({ state: inboxItems.state, n: count() })
 				.from(inboxItems)
 				.groupBy(inboxItems.state)
@@ -225,8 +223,8 @@ export const inbox = {
 	// has and the ones the pipeline would write, what it matched, where it will be filed.
 	get: procedure({ auth: true, reads: ["inboxItems", "tracks"] })
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) => {
-			const row = getItem(input.id);
+		.query(({ input, context: { db } }) => {
+			const row = getItem(db, input.id);
 			if (!row) throw new ApiError("NOT_FOUND");
 			const steps = stepsOf(row);
 			const decision = decisionOf(row);
@@ -235,7 +233,7 @@ export const inbox = {
 				string,
 				string | number | null
 			>;
-			const matches = libraryCopies(matchesOf(row));
+			const matches = libraryCopies(db, matchesOf(row));
 			const fields = [
 				"title",
 				"artist",
@@ -321,9 +319,9 @@ export const inbox = {
 	approve: procedure({ auth: true, writes: ["inboxItems", "tracks", "jobs"] })
 		.input(z.object({ items: itemsInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const ids = idsOf(input.items);
-			const ready = db()
+		.mutation(({ input, context: { db } }) => {
+			const ids = idsOf(db, input.items);
+			const ready = db
 				.select({ id: inboxItems.id })
 				.from(inboxItems)
 				.where(
@@ -338,29 +336,32 @@ export const inbox = {
 				throw new ApiError("BAD_REQUEST", {
 					message: "Nothing chosen is ready to approve.",
 				});
-			return enqueue(inboxApprove, { action: "approve", ids: ready });
+			return enqueue(db, inboxApprove, { action: "approve", ids: ready });
 		}),
 
 	// Sets the chosen items aside; their files wait in the quarantine's folder.
 	reject: procedure({ auth: true, writes: ["inboxItems", "jobs"] })
 		.input(z.object({ items: itemsInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(inboxApprove, { action: "reject", ids: idsOf(input.items) }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, inboxApprove, {
+				action: "reject",
+				ids: idsOf(db, input.items),
+			}),
 		),
 
 	// "Keep it anyway": the owner's call over a duplicate or a question.
 	keep: procedure({ auth: true, writes: ["inboxItems", "jobs"] })
 		.input(z.object({ items: itemsInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			let kept = 0;
-			for (const id of idsOf(input.items)) {
-				const row = getItem(id);
+			for (const id of idsOf(db, input.items)) {
+				const row = getItem(db, id);
 				if (!row || !["duplicate", "needs-review"].includes(row.state))
 					continue;
 				if (decisionOf(row)?.reason === "identical audio") continue;
-				overrideItem(row, { kind: "accept" });
+				overrideItem(db, row, { kind: "accept" });
 				kept++;
 			}
 			if (kept === 0)
@@ -368,37 +369,37 @@ export const inbox = {
 					message:
 						"Nothing chosen can be kept: identical audio is never kept twice.",
 				});
-			return requestInbox();
+			return requestInbox(db);
 		}),
 
 	// The file replaces this library track once approved.
 	replace: procedure({ auth: true, writes: ["inboxItems", "jobs"] })
 		.input(z.object({ id: z.string(), trackId: z.string() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const row = getItem(input.id);
+		.mutation(({ input, context: { db } }) => {
+			const row = getItem(db, input.id);
 			if (!row) throw new ApiError("NOT_FOUND");
-			overrideItem(row, { kind: "replace", trackId: input.trackId });
-			return requestInbox();
+			overrideItem(db, row, { kind: "replace", trackId: input.trackId });
+			return requestInbox(db);
 		}),
 
 	// Runs a failed item again from the step that failed.
 	retry: procedure({ auth: true, writes: ["inboxItems", "jobs"] })
 		.input(z.object({ items: itemsInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			retryItems(idsOf(input.items));
-			return requestInbox();
+		.mutation(({ input, context: { db } }) => {
+			retryItems(db, idsOf(db, input.items));
+			return requestInbox(db);
 		}),
 
 	// Looks in the inbox folder now.
 	check: procedure({ auth: true, writes: ["inboxItems", "jobs"] })
 		.output(jobViewSchema)
-		.mutation(() => requestInbox()),
+		.mutation(({ context: { db } }) => requestInbox(db)),
 
 	settings: procedure({ auth: true, reads: ["settings"] })
 		.output(settingsView)
-		.query(() => settingsOf()),
+		.query(({ context: { db } }) => settingsOf(db)),
 
 	updateSettings: procedure({ auth: true, writes: ["settings"] })
 		.input(
@@ -417,22 +418,21 @@ export const inbox = {
 			}),
 		)
 		.output(settingsView)
-		.mutation(({ input }) => {
-			readSettings();
-			db()
-				.update(settingsTable)
+		.mutation(({ input, context: { db } }) => {
+			readSettings(db);
+			db.update(settingsTable)
 				.set({ ...input, updatedAt: new Date() })
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return settingsOf();
+			return settingsOf(db);
 		}),
 };
 
 // Records the owner's decision and sends the item back through the duplicate check.
-function overrideItem(row: ItemRow, override: Override): void {
+function overrideItem(db: Db, row: ItemRow, override: Override): void {
 	const steps = stepsOf(row);
 	delete steps.dedupe;
-	patchItem(row.id, {
+	patchItem(db, row.id, {
 		override,
 		steps,
 		state: "queued",

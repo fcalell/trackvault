@@ -30,8 +30,8 @@ const SETTLE_WAIT_MS = 90_000;
 export default defineJob<InboxPayload, InboxResult>({
 	kind: "inbox",
 	concurrency: 1,
-	async run({ id, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, id, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		const total: InboxResult = {
 			added: 0,
@@ -45,7 +45,7 @@ export default defineJob<InboxPayload, InboxResult>({
 		const started = Date.now();
 		for (;;) {
 			inboxState.dirty = false;
-			const pass = await runPass(root, signal, progress);
+			const pass = await runPass(db, root, signal, progress);
 			total.added += pass.added;
 			total.processed += pass.processed;
 			total.ready = pass.ready;
@@ -53,7 +53,7 @@ export default defineJob<InboxPayload, InboxResult>({
 			total.failed += pass.failed;
 			const approve = [...pass.approve, ...pass.replace];
 			if (approve.length > 0) {
-				const done = await approveItems(approve, {
+				const done = await approveItems(db, approve, {
 					batchId: randomUUID(),
 					origin: "rule",
 					signal,
@@ -62,7 +62,7 @@ export default defineJob<InboxPayload, InboxResult>({
 				total.approved += done.approved;
 			}
 			if (pass.reject.length > 0)
-				total.rejected += await rejectItems(pass.reject, id, signal);
+				total.rejected += await rejectItems(db, pass.reject, id, signal);
 			if (pass.deferred > 0 && Date.now() - started < SETTLE_WAIT_MS) {
 				progress(total.processed, 0, "Waiting for files to finish arriving");
 				await wait(SETTLE_MS + 500);

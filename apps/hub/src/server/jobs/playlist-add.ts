@@ -1,5 +1,4 @@
 import { CHUNK, openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import {
 	type PlaylistSelection,
@@ -24,23 +23,30 @@ export interface PlaylistAddResult {
 export default defineJob<PlaylistAddPayload, PlaylistAddResult>({
 	kind: "playlist-add",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const playlist = getPlaylist(payload.playlistId);
+	async run({ db, id, payload, signal, progress }) {
+		const playlist = getPlaylist(db, payload.playlistId);
 		if (!playlist) throw new Error("That playlist is gone");
-		const ids = selectionIds(payload.tracks);
+		const ids = selectionIds(db, payload.tracks);
 		const info = {
 			batchId: id,
 			origin: "ui" as const,
 			label: `Add to ${playlist.name}`,
 		};
-		openBatch(info);
+		openBatch(db, info);
 		let added = 0;
 		progress(0, ids.length, "Adding tracks");
 		for (let i = 0; i < ids.length; i += CHUNK) {
 			signal.throwIfAborted();
 			const group = ids.slice(i, i + CHUNK);
-			db().transaction((tx) => {
-				added += addMembers(tx, info, payload.playlistId, group, new Date());
+			db.transaction((tx) => {
+				added += addMembers(
+					db,
+					tx,
+					info,
+					payload.playlistId,
+					group,
+					new Date(),
+				);
 			});
 			progress(Math.min(i + CHUNK, ids.length), ids.length, "Adding tracks");
 		}

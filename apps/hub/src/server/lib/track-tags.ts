@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "@slotform/db/orm";
 import { changes, tags, trackTags } from "../../schema/index.ts";
 import type { BatchInfo } from "./changes.ts";
-import type { Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { inserter } from "./raw.ts";
 
 const insertChange = inserter(changes);
@@ -10,6 +10,7 @@ const insertChange = inserter(changes);
 // each track's tags as one change ("tags": the names before and after) so an undo
 // restores the set. Returns the tracks that changed and the changes logged.
 export function applyTagSets(
+	db: Db,
 	tx: Tx,
 	ids: readonly string[],
 	add: readonly number[],
@@ -50,7 +51,7 @@ export function applyTagSets(
 			tx.delete(trackTags)
 				.where(and(inArray(trackTags.tagId, lost), eq(trackTags.trackId, id)))
 				.run();
-		insertChange({
+		insertChange(db, {
 			entity: "track",
 			entityId: id,
 			field: "tags",

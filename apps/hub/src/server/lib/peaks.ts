@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { dataDir } from "./env.ts";
 
 // A track's waveform: this many values (0..255, the loudest stretch 255), one byte
 // each, from the first sample to the last. A small file beside the database.
@@ -11,19 +12,17 @@ const DECODE_RATE = 4000;
 
 // Where a track's peaks live: a folder per two characters of the id keeps the
 // directories short at 50k tracks.
-export function peaksPath(trackId: string): string {
-	const file = process.env.DB_FILE;
-	if (!file) throw new Error("DB_FILE is not set");
+export function peaksPath(env: unknown, trackId: string): string {
 	return join(
-		dirname(file),
+		dataDir(env),
 		"peaks",
 		trackId.slice(0, 2).replace(/[^\w-]/g, "_"),
 		`${trackId.replace(/[^\w-]/g, "_")}.bin`,
 	);
 }
 
-export const hasPeaks = (trackId: string): boolean =>
-	existsSync(peaksPath(trackId));
+export const hasPeaks = (env: unknown, trackId: string): boolean =>
+	existsSync(peaksPath(env, trackId));
 
 let ffmpegFound: boolean | undefined;
 

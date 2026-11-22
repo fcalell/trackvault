@@ -32,10 +32,10 @@ export const stats = {
 				neverPlayed: count,
 			}),
 		)
-		.query(() => totals()),
+		.query(({ context: { db } }) => totals(db)),
 	formats: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.array(z.object({ format: z.string(), codec: z.string(), count })))
-		.query(() => formats()),
+		.query(({ context: { db } }) => formats(db)),
 	genres: procedure({ auth: true, reads: ["tracks"] })
 		.output(
 			z.object({
@@ -43,20 +43,20 @@ export const stats = {
 				untagged: count,
 			}),
 		)
-		.query(() => genres()),
+		.query(({ context: { db } }) => genres(db)),
 	bpm: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.array(z.object({ bin: count, count })))
-		.query(() => bpmHistogram()),
+		.query(({ context: { db } }) => bpmHistogram(db)),
 	keys: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.array(z.object({ key: z.string(), count })))
-		.query(() => keyWheel()),
+		.query(({ context: { db } }) => keyWheel(db)),
 	added: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.array(z.object({ month: z.string(), count })))
-		.query(() => addedPerMonth()),
+		.query(({ context: { db } }) => addedPerMonth(db)),
 	played: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.object({ most: z.array(played_), least: z.array(played_) }))
-		.query(() => played()),
+		.query(({ context: { db } }) => played(db)),
 	freshness: procedure({ auth: true, reads: ["tracks"] })
 		.output(z.array(z.object({ bucket: z.string(), count })))
-		.query(() => freshness()),
+		.query(({ context: { db } }) => freshness(db)),
 };

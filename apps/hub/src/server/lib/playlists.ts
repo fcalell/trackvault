@@ -9,7 +9,7 @@ import {
 } from "../../schema/index.ts";
 import type { StoredSmart } from "../../shared/playlists.ts";
 import { type BatchInfo, ensureBatch } from "./changes.ts";
-import type { Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { inserter, statement } from "./raw.ts";
 
 // The playlist tree and the tracks in it. Every mutation takes the caller's transaction,
@@ -49,6 +49,7 @@ export interface PlaylistRow {
 const insertChange = inserter(changes);
 
 function log(
+	db: Db,
 	info: BatchInfo,
 	now: Date,
 	id: string,
@@ -56,7 +57,7 @@ function log(
 	before: unknown,
 	after: unknown,
 ): void {
-	insertChange({
+	insertChange(db, {
 		entity: "playlist",
 		entityId: id,
 		field,
@@ -98,9 +99,10 @@ const rowOf = (raw: unknown): PlaylistRow | undefined => {
 		: undefined;
 };
 
-export function getPlaylist(id: string): PlaylistRow | undefined {
+export function getPlaylist(db: Db, id: string): PlaylistRow | undefined {
 	return rowOf(
 		statement(
+			db,
 			"SELECT id, parent_id, kind, name, position, rule FROM playlists WHERE id = @id",
 		).get({ id }),
 	);
@@ -116,35 +118,40 @@ export function nodeValue(row: PlaylistRow): NodeValue {
 	};
 }
 
-function siblingMax(parentId: string | null): number | null {
+function siblingMax(db: Db, parentId: string | null): number | null {
 	const r = statement(
+		db,
 		"SELECT max(position) AS p FROM playlists WHERE parent_id IS @parent",
 	).get({ parent: parentId }) as { p: number | null };
 	return r.p;
 }
 
-function positionOf(id: string | null | undefined): number | null {
+function positionOf(db: Db, id: string | null | undefined): number | null {
 	if (!id) return null;
-	const r = statement("SELECT position FROM playlists WHERE id = @id").get({
+	const r = statement(db, "SELECT position FROM playlists WHERE id = @id").get({
 		id,
 	}) as { position: number } | undefined;
 	return r ? r.position : null;
 }
 
 // Renumber the children of a folder in their order (rare: after many halvings).
-function renumberSiblings(parentId: string | null): void {
+function renumberSiblings(db: Db, parentId: string | null): void {
 	const rows = statement(
+		db,
 		"SELECT id FROM playlists WHERE parent_id IS @parent ORDER BY position, id",
 	).all({ parent: parentId }) as { id: string }[];
-	const set = statement("UPDATE playlists SET position = @p WHERE id = @id");
+	const set = statement(
+		db,
+		"UPDATE playlists SET position = @p WHERE id = @id",
+	);
 	rows.forEach((row, i) => {
 		set.run({ id: row.id, p: (i + 1) * STEP });
 	});
 }
 
-function requireFolder(parentId: string | null): void {
+function requireFolder(db: Db, parentId: string | null): void {
 	if (parentId === null) return;
-	const parent = getPlaylist(parentId);
+	const parent = getPlaylist(db, parentId);
 	if (!parent) throw new PlaylistError("That folder is gone");
 	if (parent.kind !== "folder")
 		throw new PlaylistError("Only a folder holds playlists");
@@ -152,16 +159,17 @@ function requireFolder(parentId: string | null): void {
 
 export class PlaylistError extends Error {}
 
-function isDescendant(id: string, of: string | null): boolean {
+function isDescendant(db: Db, id: string, of: string | null): boolean {
 	let cursor = of;
 	for (let depth = 0; cursor && depth < 64; depth++) {
 		if (cursor === id) return true;
-		cursor = getPlaylist(cursor)?.parentId ?? null;
+		cursor = getPlaylist(db, cursor)?.parentId ?? null;
 	}
 	return false;
 }
 
 export function createNode(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	input: {
@@ -176,16 +184,17 @@ export function createNode(
 ): PlaylistRow {
 	if (!(PLAYLIST_KINDS as readonly string[]).includes(input.kind))
 		throw new PlaylistError("Unknown playlist kind");
-	requireFolder(input.parentId);
+	requireFolder(db, input.parentId);
 	const row: PlaylistRow = {
 		id: input.id ?? randomUUID(),
 		parentId: input.parentId,
 		kind: input.kind,
 		name: input.name,
-		position: input.position ?? (siblingMax(input.parentId) ?? 0) + STEP,
+		position: input.position ?? (siblingMax(db, input.parentId) ?? 0) + STEP,
 		rule: input.rule ?? null,
 	};
 	statement(
+		db,
 		`INSERT INTO playlists (id, parent_id, kind, name, position, rule, created_at, updated_at)
 		 VALUES (@id, @parent, @kind, @name, @position, @rule, @now, @now)`,
 	).run({
@@ -197,49 +206,54 @@ export function createNode(
 		rule: row.rule === null ? null : JSON.stringify(row.rule),
 		now: now.getTime(),
 	});
-	log(info, now, row.id, "node", null, nodeValue(row));
+	log(db, info, now, row.id, "node", null, nodeValue(row));
 	ensureBatch(tx, info, 1, now);
 	return row;
 }
 
 export function renameNode(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	id: string,
 	name: string,
 	now: Date,
 ): boolean {
-	const row = getPlaylist(id);
+	const row = getPlaylist(db, id);
 	if (!row) throw new PlaylistError("That playlist is gone");
 	if (row.name === name) return false;
 	statement(
+		db,
 		"UPDATE playlists SET name = @name, updated_at = @now WHERE id = @id",
 	).run({ id, name, now: now.getTime() });
-	log(info, now, id, "name", row.name, name);
+	log(db, info, now, id, "name", row.name, name);
 	ensureBatch(tx, info, 1, now);
 	return true;
 }
 
 export function setRule(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	id: string,
 	rule: StoredSmart,
 	now: Date,
 ): void {
-	const row = getPlaylist(id);
+	const row = getPlaylist(db, id);
 	if (!row) throw new PlaylistError("That playlist is gone");
 	if (row.kind !== "smart")
 		throw new PlaylistError("Only a smart playlist has a rule");
 	statement(
+		db,
 		"UPDATE playlists SET rule = @rule, updated_at = @now WHERE id = @id",
 	).run({ id, rule: JSON.stringify(rule), now: now.getTime() });
-	log(info, now, id, "rule", row.rule, rule);
+	log(db, info, now, id, "rule", row.rule, rule);
 	ensureBatch(tx, info, 1, now);
 }
 
 // Moves a node into `parentId` (null: the top) between two siblings; with neither, last.
 export function moveNode(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	id: string,
@@ -248,47 +262,49 @@ export function moveNode(
 	before: string | null,
 	now: Date,
 ): void {
-	const row = getPlaylist(id);
+	const row = getPlaylist(db, id);
 	if (!row) throw new PlaylistError("That playlist is gone");
-	requireFolder(parentId);
-	if (isDescendant(id, parentId))
+	requireFolder(db, parentId);
+	if (isDescendant(db, id, parentId))
 		throw new PlaylistError("A folder cannot move into itself");
 	const siblingIn = (sibling: string | null): string | null => {
 		if (!sibling || sibling === id) return null;
-		const s = getPlaylist(sibling);
+		const s = getPlaylist(db, sibling);
 		return s && s.parentId === parentId ? sibling : null;
 	};
 	const a = siblingIn(after);
 	const b = siblingIn(before);
-	let a$ = positionOf(a);
-	let b$ = positionOf(b);
+	let a$ = positionOf(db, a);
+	let b$ = positionOf(db, b);
 	if (a === null && b === null) {
-		a$ = siblingMax(parentId);
+		a$ = siblingMax(db, parentId);
 		if (row.parentId === parentId && a$ === row.position) return;
 	}
 	if (a$ !== null && b$ !== null && b$ - a$ < MIN_GAP * 2) {
-		renumberSiblings(parentId);
-		a$ = positionOf(a);
-		b$ = positionOf(b);
+		renumberSiblings(db, parentId);
+		a$ = positionOf(db, a);
+		b$ = positionOf(db, b);
 	}
 	const position = between(a$, b$);
 	if (row.parentId === parentId && position === row.position) return;
 	statement(
+		db,
 		"UPDATE playlists SET parent_id = @parent, position = @position, updated_at = @now WHERE id = @id",
 	).run({ id, parent: parentId, position, now: now.getTime() });
 	let logged = 0;
 	if (row.parentId !== parentId) {
-		log(info, now, id, "parentId", row.parentId, parentId);
+		log(db, info, now, id, "parentId", row.parentId, parentId);
 		logged++;
 	}
-	log(info, now, id, "position", row.position, position);
+	log(db, info, now, id, "position", row.position, position);
 	logged++;
 	ensureBatch(tx, info, logged, now);
 }
 
 // The playlist and everything under it, deepest first (the order to delete in).
-function subtree(id: string): string[] {
+function subtree(db: Db, id: string): string[] {
 	const rows = statement(
+		db,
 		`WITH RECURSIVE tree(id, depth) AS (
 			SELECT id, 0 FROM playlists WHERE id = @id
 			UNION ALL
@@ -299,20 +315,23 @@ function subtree(id: string): string[] {
 }
 
 export function removeNode(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	id: string,
 	now: Date,
 ): number {
 	let logged = 0;
-	for (const each of subtree(id)) {
-		const row = getPlaylist(each);
+	for (const each of subtree(db, id)) {
+		const row = getPlaylist(db, each);
 		if (!row) continue;
 		const members = statement(
+			db,
 			"SELECT track_id, position FROM playlist_tracks WHERE playlist_id = @id ORDER BY position, track_id",
 		).all({ id: each }) as { track_id: string; position: number }[];
 		for (const m of members) {
 			log(
+				db,
 				info,
 				now,
 				each,
@@ -322,26 +341,27 @@ export function removeNode(
 			);
 			logged++;
 		}
-		statement("DELETE FROM playlist_tracks WHERE playlist_id = @id").run({
+		statement(db, "DELETE FROM playlist_tracks WHERE playlist_id = @id").run({
 			id: each,
 		});
-		statement("DELETE FROM playlists WHERE id = @id").run({ id: each });
-		log(info, now, each, "node", nodeValue(row), null);
+		statement(db, "DELETE FROM playlists WHERE id = @id").run({ id: each });
+		log(db, info, now, each, "node", nodeValue(row), null);
 		logged++;
 	}
 	ensureBatch(tx, info, logged, now);
 	return logged;
 }
 
-function lastMember(playlistId: string): number | null {
+function lastMember(db: Db, playlistId: string): number | null {
 	const r = statement(
+		db,
 		"SELECT max(position) AS p FROM playlist_tracks WHERE playlist_id = @id",
 	).get({ id: playlistId }) as { p: number | null };
 	return r.p;
 }
 
-export function requireManual(playlistId: string): PlaylistRow {
-	const row = getPlaylist(playlistId);
+export function requireManual(db: Db, playlistId: string): PlaylistRow {
+	const row = getPlaylist(db, playlistId);
 	if (!row) throw new PlaylistError("That playlist is gone");
 	if (row.kind !== "manual")
 		throw new PlaylistError(
@@ -354,15 +374,17 @@ export function requireManual(playlistId: string): PlaylistRow {
 
 // Appends the tracks the playlist lacks, in the order given. Returns how many were new.
 export function addMembers(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	playlistId: string,
 	trackIds: readonly string[],
 	now: Date,
 ): number {
-	requireManual(playlistId);
-	let position = lastMember(playlistId) ?? 0;
+	requireManual(db, playlistId);
+	let position = lastMember(db, playlistId) ?? 0;
 	const insert = statement(
+		db,
 		`INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at)
 		 SELECT @playlist, id, @position, @now FROM tracks WHERE id = @track`,
 	);
@@ -378,10 +400,10 @@ export function addMembers(
 		if (r.changes === 0) continue;
 		position = next;
 		added++;
-		log(info, now, playlistId, "member", null, { trackId, position: next });
+		log(db, info, now, playlistId, "member", null, { trackId, position: next });
 	}
 	if (added > 0) {
-		statement("UPDATE playlists SET updated_at = @now WHERE id = @id").run({
+		statement(db, "UPDATE playlists SET updated_at = @now WHERE id = @id").run({
 			id: playlistId,
 			now: now.getTime(),
 		});
@@ -391,17 +413,20 @@ export function addMembers(
 }
 
 export function removeMembers(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	playlistId: string,
 	trackIds: readonly string[],
 	now: Date,
 ): number {
-	requireManual(playlistId);
+	requireManual(db, playlistId);
 	const find = statement(
+		db,
 		"SELECT position FROM playlist_tracks WHERE playlist_id = @p AND track_id = @t",
 	);
 	const del = statement(
+		db,
 		"DELETE FROM playlist_tracks WHERE playlist_id = @p AND track_id = @t",
 	);
 	let removed = 0;
@@ -412,6 +437,7 @@ export function removeMembers(
 		if (!was) continue;
 		del.run({ p: playlistId, t: trackId });
 		log(
+			db,
 			info,
 			now,
 			playlistId,
@@ -429,6 +455,7 @@ export function removeMembers(
 // replacement of a track by a better copy), and takes `oldId` out. Logged as member
 // changes, so one undo puts the old track back.
 export function replaceMember(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	oldId: string,
@@ -436,6 +463,7 @@ export function replaceMember(
 	now: Date,
 ): number {
 	const holding = statement(
+		db,
 		`SELECT pt.playlist_id AS playlistId, pt.position, pt.added_at AS addedAt
 		 FROM playlist_tracks pt JOIN playlists p ON p.id = pt.playlist_id
 		 WHERE pt.track_id = @old AND p.kind = 'manual'`,
@@ -445,6 +473,7 @@ export function replaceMember(
 		addedAt: number;
 	}>;
 	const insert = statement(
+		db,
 		`INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at)
 		 VALUES (@playlist, @track, @position, @addedAt)`,
 	);
@@ -456,21 +485,23 @@ export function replaceMember(
 			addedAt: held.addedAt,
 		});
 		if (r.changes > 0)
-			log(info, now, held.playlistId, "member", null, {
+			log(db, info, now, held.playlistId, "member", null, {
 				trackId: newId,
 				position: held.position,
 			});
-		removeMembers(tx, info, held.playlistId, [oldId], now);
+		removeMembers(db, tx, info, held.playlistId, [oldId], now);
 	}
 	if (holding.length > 0) ensureBatch(tx, info, holding.length, now);
 	return holding.length;
 }
 
-function renumberMembers(playlistId: string): void {
+function renumberMembers(db: Db, playlistId: string): void {
 	const rows = statement(
+		db,
 		"SELECT track_id FROM playlist_tracks WHERE playlist_id = @id ORDER BY position, track_id",
 	).all({ id: playlistId }) as { track_id: string }[];
 	const set = statement(
+		db,
 		"UPDATE playlist_tracks SET position = @p WHERE playlist_id = @id AND track_id = @t",
 	);
 	rows.forEach((row, i) => {
@@ -478,9 +509,10 @@ function renumberMembers(playlistId: string): void {
 	});
 }
 
-const memberPosition = (playlistId: string, trackId: string | null) => {
+const memberPosition = (db: Db, playlistId: string, trackId: string | null) => {
 	if (!trackId) return null;
 	const r = statement(
+		db,
 		"SELECT position FROM playlist_tracks WHERE playlist_id = @p AND track_id = @t",
 	).get({ p: playlistId, t: trackId }) as { position: number } | undefined;
 	return r ? r.position : null;
@@ -488,6 +520,7 @@ const memberPosition = (playlistId: string, trackId: string | null) => {
 
 // Reorder: one row's position is set between its new neighbours. O(1).
 export function moveMember(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	playlistId: string,
@@ -496,25 +529,27 @@ export function moveMember(
 	before: string | null,
 	now: Date,
 ): boolean {
-	requireManual(playlistId);
-	const was = memberPosition(playlistId, trackId);
+	requireManual(db, playlistId);
+	const was = memberPosition(db, playlistId, trackId);
 	if (was === null)
 		throw new PlaylistError("That track is not in the playlist");
-	let a = after === trackId ? null : memberPosition(playlistId, after);
-	let b = before === trackId ? null : memberPosition(playlistId, before);
+	let a = after === trackId ? null : memberPosition(db, playlistId, after);
+	let b = before === trackId ? null : memberPosition(db, playlistId, before);
 	if (a !== null && b !== null && b - a < MIN_GAP * 2) {
-		renumberMembers(playlistId);
-		a = memberPosition(playlistId, after);
-		b = memberPosition(playlistId, before);
+		renumberMembers(db, playlistId);
+		a = memberPosition(db, playlistId, after);
+		b = memberPosition(db, playlistId, before);
 	}
 	if (a === null && b === null) return false;
 	const position = between(a, b);
-	if (position === memberPosition(playlistId, trackId)) return false;
-	const previous = memberPosition(playlistId, trackId);
+	if (position === memberPosition(db, playlistId, trackId)) return false;
+	const previous = memberPosition(db, playlistId, trackId);
 	statement(
+		db,
 		"UPDATE playlist_tracks SET position = @position WHERE playlist_id = @p AND track_id = @t",
 	).run({ p: playlistId, t: trackId, position });
 	log(
+		db,
 		info,
 		now,
 		playlistId,
@@ -529,6 +564,7 @@ export function moveMember(
 // Puts the members in `order` (tracks not named keep their relative order after them).
 // Every position that changes is a logged member move; the rest are left alone.
 export function reorderMembers(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	playlistId: string,
@@ -536,6 +572,7 @@ export function reorderMembers(
 	now: Date,
 ): number {
 	const rows = statement(
+		db,
 		"SELECT track_id AS t, position AS p FROM playlist_tracks WHERE playlist_id = @id ORDER BY position, track_id",
 	).all({ id: playlistId }) as { t: string; p: number }[];
 	const present = new Set(rows.map((row) => row.t));
@@ -547,6 +584,7 @@ export function reorderMembers(
 	];
 	const was = new Map(rows.map((row) => [row.t, row.p]));
 	const set = statement(
+		db,
 		"UPDATE playlist_tracks SET position = @p WHERE playlist_id = @id AND track_id = @t",
 	);
 	let logged = 0;
@@ -556,6 +594,7 @@ export function reorderMembers(
 		if (previous === position) return;
 		set.run({ id: playlistId, t: trackId, p: position });
 		log(
+			db,
 			info,
 			now,
 			playlistId,
@@ -655,6 +694,7 @@ const same = (a: unknown, b: unknown): boolean =>
 // Reverses a batch's playlist changes, newest first. A value edited since the batch is
 // left as it is (and counted skipped). The reversal is logged under `info`.
 export function undoPlaylistChanges(
+	db: Db,
 	tx: Tx,
 	info: BatchInfo,
 	rows: readonly PlaylistChangeRow[],
@@ -665,17 +705,19 @@ export function undoPlaylistChanges(
 	const touched = new Set<string>();
 	for (const row of [...rows].reverse()) {
 		const id = row.entityId;
-		const current = getPlaylist(id);
+		const current = getPlaylist(db, id);
 		touched.add(id);
 		if (row.field === "node") {
 			if (row.before === null) {
 				// Created by the batch: gone again.
 				if (!current) continue;
 				const members = statement(
+					db,
 					"SELECT track_id, position FROM playlist_tracks WHERE playlist_id = @id",
 				).all({ id }) as { track_id: string; position: number }[];
 				for (const m of members)
 					log(
+						db,
 						info,
 						now,
 						id,
@@ -683,11 +725,14 @@ export function undoPlaylistChanges(
 						{ trackId: m.track_id, position: m.position },
 						null,
 					);
-				statement("DELETE FROM playlist_tracks WHERE playlist_id = @id").run({
+				statement(
+					db,
+					"DELETE FROM playlist_tracks WHERE playlist_id = @id",
+				).run({
 					id,
 				});
-				statement("DELETE FROM playlists WHERE id = @id").run({ id });
-				log(info, now, id, "node", nodeValue(current), null);
+				statement(db, "DELETE FROM playlists WHERE id = @id").run({ id });
+				log(db, info, now, id, "node", nodeValue(current), null);
 				restored++;
 			} else if (row.after === null) {
 				if (current) {
@@ -695,8 +740,11 @@ export function undoPlaylistChanges(
 					continue;
 				}
 				const value = row.before as NodeValue;
-				const parent = value.parentId ? getPlaylist(value.parentId) : undefined;
+				const parent = value.parentId
+					? getPlaylist(db, value.parentId)
+					: undefined;
 				createNode(
+					db,
 					tx,
 					info,
 					{
@@ -721,14 +769,15 @@ export function undoPlaylistChanges(
 				continue;
 			}
 			const trackId = (before ?? after)?.trackId as string;
-			const has = memberPosition(id, trackId);
+			const has = memberPosition(db, id, trackId);
 			if (before === null && after) {
 				if (has === null) continue;
-				removeMembers(tx, info, id, [trackId], now);
+				removeMembers(db, tx, info, id, [trackId], now);
 				restored++;
 			} else if (after === null && before) {
 				if (has !== null) continue;
 				const r = statement(
+					db,
 					`INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at)
 					 SELECT @p, id, @position, @now FROM tracks WHERE id = @t`,
 				).run({
@@ -738,7 +787,7 @@ export function undoPlaylistChanges(
 					now: now.getTime(),
 				});
 				if (r.changes > 0) {
-					log(info, now, id, "member", null, before);
+					log(db, info, now, id, "member", null, before);
 					ensureBatch(tx, info, 1, now);
 					restored++;
 				} else skipped++;
@@ -748,9 +797,10 @@ export function undoPlaylistChanges(
 					continue;
 				}
 				statement(
+					db,
 					"UPDATE playlist_tracks SET position = @position WHERE playlist_id = @p AND track_id = @t",
 				).run({ p: id, t: trackId, position: before.position });
-				log(info, now, id, "member", after, before);
+				log(db, info, now, id, "member", after, before);
 				ensureBatch(tx, info, 1, now);
 				restored++;
 			}
@@ -774,6 +824,7 @@ export function undoPlaylistChanges(
 			continue;
 		}
 		statement(
+			db,
 			`UPDATE playlists SET ${column} = @v, updated_at = @now WHERE id = @id`,
 		).run({
 			id,
@@ -785,7 +836,7 @@ export function undoPlaylistChanges(
 					: (row.before as string | number | null),
 			now: now.getTime(),
 		});
-		log(info, now, id, row.field, row.after, row.before);
+		log(db, info, now, id, row.field, row.after, row.before);
 		ensureBatch(tx, info, 1, now);
 		restored++;
 	}

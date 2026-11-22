@@ -12,7 +12,7 @@ import {
 	WANTED_QUALITY_FLOOR,
 	type WantedQuality,
 } from "../../shared/acquire.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { hubLibraryIndex } from "./library-index.ts";
 import { readSettings } from "./settings.ts";
 
@@ -56,6 +56,7 @@ const HAVE_CHECKED = 80;
 // marks the candidates the library already has, and stores the list for the screen
 // under `searchId` (a new search of the same id replaces the old rows).
 export async function searchAndStore(
+	db: Db,
 	client: SlskdClient,
 	searchId: string,
 	query: string,
@@ -66,7 +67,7 @@ export async function searchAndStore(
 		waitMs?: number | undefined;
 	} = {},
 ): Promise<SearchSummary> {
-	const settings = readSettings();
+	const settings = readSettings(db);
 	const floor = Math.max(
 		options.minFormatScore ?? 0,
 		WANTED_QUALITY_FLOOR[settings.wantedQuality as WantedQuality] ?? 0,
@@ -97,18 +98,16 @@ export async function searchAndStore(
 					? { durationSec: candidate.file.length }
 					: {}),
 			},
-			hubLibraryIndex,
+			hubLibraryIndex(db),
 		);
 		have.set(index, {
 			status: found.status,
 			trackId: found.entries[0] ? String(found.entries[0].id) : null,
 		});
 	}
-
-	const database = db();
 	const now = new Date();
 	let firstId = 0;
-	database.transaction((tx) => {
+	db.transaction((tx) => {
 		tx.delete(searchResults).where(eq(searchResults.searchId, searchId)).run();
 		for (const [index, candidate] of kept.entries()) {
 			const f = candidate.file;
@@ -164,9 +163,8 @@ export async function searchAndStore(
 }
 
 // Search results are kept a day.
-export function purgeOldSearches(): void {
-	db()
-		.delete(searchResults)
+export function purgeOldSearches(db: Db): void {
+	db.delete(searchResults)
 		.where(lt(searchResults.createdAt, new Date(Date.now() - 24 * 3600 * 1000)))
 		.run();
 }

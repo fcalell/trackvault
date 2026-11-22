@@ -15,7 +15,6 @@ import {
 } from "@slotform/db/orm";
 import { batches, changes, playlists, tracks } from "../../schema/index.ts";
 import undo from "../../server/jobs/undo.ts";
-import { db } from "../../server/lib/db.ts";
 import type { FileValue } from "../../server/lib/file-ops.ts";
 import { enqueue } from "../../server/services/jobs.ts";
 import { jobViewSchema } from "../../shared/channels.ts";
@@ -101,8 +100,7 @@ export const history = {
 				state: z.enum(["applied", "undone"]).optional(),
 			}),
 		)
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			// A run that changed nothing keeps its batch for the toast's link, not for the list.
 			const where = and(
 				gt(batches.count, 0),
@@ -111,7 +109,7 @@ export const history = {
 				input.state === "undone" ? isNotNull(batches.undoneBy) : undefined,
 				input.state === "applied" ? isNull(batches.undoneBy) : undefined,
 			);
-			const data = database
+			const data = db
 				.select()
 				.from(batches)
 				.where(where)
@@ -121,16 +119,15 @@ export const history = {
 				.all()
 				.map(asView);
 			const total =
-				database.select({ n: count() }).from(batches).where(where).get()?.n ??
-				0;
+				db.select({ n: count() }).from(batches).where(where).get()?.n ?? 0;
 			return { data, total, offset: input.offset };
 		}),
 
 	get: procedure({ auth: true, reads: ["batches"] })
 		.input(z.object({ id: z.string() }))
 		.output(batchView)
-		.query(({ input }) => {
-			const row = db()
+		.query(({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(batches)
 				.where(eq(batches.id, input.id))
@@ -147,9 +144,8 @@ export const history = {
 		reads: ["changes"],
 	})
 		.input(z.object({ batchId: z.string() }))
-		.query(({ input }) => {
-			const database = db();
-			const rows = database
+		.query(({ input, context: { db } }) => {
+			const rows = db
 				.select({
 					seq: changes.seq,
 					entity: changes.entity,
@@ -180,7 +176,7 @@ export const history = {
 			const titles = new Map(
 				memberIds.length === 0
 					? []
-					: database
+					: db
 							.select({
 								id: tracks.id,
 								title: tracks.title,
@@ -205,7 +201,7 @@ export const history = {
 				after: describe(row.field, row.after, titles),
 			}));
 			const total =
-				database
+				db
 					.select({ n: count() })
 					.from(changes)
 					.where(eq(changes.batchId, input.batchId))
@@ -220,8 +216,8 @@ export const history = {
 	})
 		.input(z.object({ id: z.string() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const row = db()
+		.mutation(({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(batches)
 				.where(eq(batches.id, input.id))
@@ -234,6 +230,6 @@ export const history = {
 							? "A scan is not undone"
 							: "That batch was already undone",
 				});
-			return enqueue(undo, { batchId: input.id });
+			return enqueue(db, undo, { batchId: input.id });
 		}),
 };

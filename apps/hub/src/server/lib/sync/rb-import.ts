@@ -15,7 +15,7 @@ import {
 	CHUNK,
 	ensureBatch,
 } from "../changes.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import {
 	addMembers,
 	createNode,
@@ -71,6 +71,7 @@ const sha = (value: unknown): string =>
 	createHash("sha1").update(JSON.stringify(value)).digest("hex");
 
 function record(
+	db: Db,
 	cx: Context,
 	entity: "track" | "playlist",
 	refId: string,
@@ -86,6 +87,7 @@ function record(
 ): void {
 	const id = Number(
 		statement(
+			db,
 			`INSERT INTO conflicts (device_id, entity, ref_id, field, base_value, device_value, hub_value, winner, state, pushed, batch_id, at)
 			 VALUES (@d, @entity, @ref, @field, @base, @device, @hub, @winner, 'open', @pushed, @batch, @now)`,
 		).run({
@@ -116,11 +118,13 @@ function record(
 }
 
 const lastChange = (
+	db: Db,
 	entity: string,
 	id: string,
 	field: string,
 ): number | null => {
 	const row = statement(
+		db,
 		"SELECT max(at) AS at FROM changes WHERE entity = @e AND entity_id = @id AND field = @f",
 	).get({ e: entity, id, f: field }) as { at: number | null };
 	return row.at;
@@ -129,6 +133,7 @@ const lastChange = (
 // -- links --------------------------------------------------------------------
 
 const upsertLink = (
+	db: Db,
 	deviceId: string,
 	kind: "track" | "playlist",
 	rbId: string,
@@ -136,18 +141,21 @@ const upsertLink = (
 	via: string | null,
 ) =>
 	statement(
+		db,
 		`INSERT INTO rekordbox_links (device_id, kind, rb_id, ref_id, via, state)
 		 VALUES (@d, @kind, @rb, @ref, @via, 'linked')
 		 ON CONFLICT(device_id, kind, rb_id) DO UPDATE SET ref_id = @ref, via = @via, state = 'linked'`,
 	).run({ d: deviceId, kind, rb: rbId, ref: refId, via });
 
 const linkRef = (
+	db: Db,
 	deviceId: string,
 	kind: "track" | "playlist",
 	rbId: string | null,
 ): string | undefined => {
 	if (!rbId) return undefined;
 	const row = statement(
+		db,
 		"SELECT ref_id AS ref FROM rekordbox_links WHERE device_id = @d AND kind = @kind AND rb_id = @rb AND via NOT LIKE 'parent:%'",
 	).get({ d: deviceId, kind, rb: rbId }) as { ref: string } | undefined;
 	return row?.ref;
@@ -155,8 +163,13 @@ const linkRef = (
 
 // A link row can hold a pending parent (`via = parent:<rb id>`) for a playlist whose
 // folder had not arrived: it still names the hub playlist.
-const anyLinkRef = (deviceId: string, rbId: string): string | undefined => {
+const anyLinkRef = (
+	db: Db,
+	deviceId: string,
+	rbId: string,
+): string | undefined => {
 	const row = statement(
+		db,
 		"SELECT ref_id AS ref FROM rekordbox_links WHERE device_id = @d AND kind = 'playlist' AND rb_id = @rb",
 	).get({ d: deviceId, rb: rbId }) as { ref: string } | undefined;
 	return row?.ref;
@@ -171,7 +184,7 @@ interface FieldWork {
 	based: boolean;
 }
 
-function mergeTracks(cx: Context): void {
+function mergeTracks(db: Db, cx: Context): void {
 	const { batch } = cx;
 	const work = new Map<string, Map<string, FieldWork>>();
 	const put = (trackId: string, field: string, w: FieldWork) => {
@@ -196,8 +209,8 @@ function mergeTracks(cx: Context): void {
 	if (work.size === 0) return;
 
 	const ids = [...work.keys()];
-	const rows = tracksById(ids);
-	const tagNames = tagNamesOf(ids);
+	const rows = tracksById(db, ids);
+	const tagNames = tagNamesOf(db, ids);
 	const patches: Array<{ id: string; patch: TagValues }> = [];
 	const colours: Array<{
 		id: string;
@@ -248,11 +261,16 @@ function mergeTracks(cx: Context): void {
 			} else if (w.based) {
 				// Both sides changed it: the later one wins.
 				const hubAt =
-					lastChange("track", trackId, field === "color" ? "colour" : field) ??
-					row.updatedAt.getTime();
+					lastChange(
+						db,
+						"track",
+						trackId,
+						field === "color" ? "colour" : field,
+					) ?? row.updatedAt.getTime();
 				const winner = hubAt > batch.takenAt ? "hub" : "device";
 				if (winner === "device") take();
 				record(
+					db,
 					cx,
 					"track",
 					trackId,
@@ -268,7 +286,7 @@ function mergeTracks(cx: Context): void {
 				);
 			} else {
 				// First sight and the hub already has a different value: the hub's stands.
-				record(cx, "track", trackId, field, null, w.after, hub, "hub", {
+				record(db, cx, "track", trackId, field, null, w.after, hub, "hub", {
 					device: asWire(field, w.after),
 					hub: asWire(field, hub),
 				});
@@ -277,16 +295,17 @@ function mergeTracks(cx: Context): void {
 		if (Object.keys(patch).length > 0) patches.push({ id: trackId, patch });
 	}
 
-	if (patches.length > 0) applyPatches(patches, cx.info);
+	if (patches.length > 0) applyPatches(db, patches, cx.info);
 
 	if (colours.length + tagSets.length > 0) {
 		let version = 0;
 		const touched: string[] = [];
-		db().transaction((tx) => {
-			version = bumpVersion(tx);
+		db.transaction((tx) => {
+			version = bumpVersion(db, tx);
 			let logged = 0;
 			for (const c of colours) {
 				statement(
+					db,
 					"UPDATE tracks SET colour = @c, updated_at = @now, version = @v WHERE id = @id",
 				).run({
 					id: c.id,
@@ -294,7 +313,7 @@ function mergeTracks(cx: Context): void {
 					now: cx.now.getTime(),
 					v: version,
 				});
-				insertChange({
+				insertChange(db, {
 					entity: "track",
 					entityId: c.id,
 					field: "colour",
@@ -309,7 +328,7 @@ function mergeTracks(cx: Context): void {
 			}
 			for (const t of tagSets) {
 				setTagNames(tx, t.id, t.after, cx.now);
-				insertChange({
+				insertChange(db, {
 					entity: "track",
 					entityId: t.id,
 					field: "tags",
@@ -329,18 +348,26 @@ function mergeTracks(cx: Context): void {
 	}
 }
 
-function mergeLinks(cx: Context): void {
+function mergeLinks(db: Db, cx: Context): void {
 	const { batch, deviceId } = cx;
-	const exists = statement("SELECT 1 AS x FROM tracks WHERE id = @id");
-	db().transaction(() => {
+	const exists = statement(db, "SELECT 1 AS x FROM tracks WHERE id = @id");
+	db.transaction(() => {
 		for (const link of batch.links)
 			if (exists.get({ id: link.trackId }))
-				upsertLink(deviceId, "track", link.contentId, link.trackId, link.via);
+				upsertLink(
+					db,
+					deviceId,
+					"track",
+					link.contentId,
+					link.trackId,
+					link.via,
+				);
 		for (const added of batch.tracks.added)
 			if (exists.get({ id: added.trackId })) {
-				const known = linkRef(deviceId, "track", added.contentId);
+				const known = linkRef(db, deviceId, "track", added.contentId);
 				if (known !== added.trackId)
 					upsertLink(
+						db,
 						deviceId,
 						"track",
 						added.contentId,
@@ -349,6 +376,7 @@ function mergeLinks(cx: Context): void {
 					);
 				else
 					statement(
+						db,
 						"UPDATE rekordbox_links SET state = 'linked' WHERE device_id = @d AND kind = 'track' AND rb_id = @rb",
 					).run({
 						d: deviceId,
@@ -358,6 +386,7 @@ function mergeLinks(cx: Context): void {
 		// Gone from this install only: the link stays, so the export does not add it back.
 		for (const removed of batch.tracks.removed) {
 			statement(
+				db,
 				`INSERT INTO rekordbox_links (device_id, kind, rb_id, ref_id, via, state)
 				 VALUES (@d, 'track', @rb, @ref, 'import', 'removed')
 				 ON CONFLICT(device_id, kind, rb_id) DO UPDATE SET state = 'removed'`,
@@ -369,22 +398,25 @@ function mergeLinks(cx: Context): void {
 
 // -- cues and plays -------------------------------------------------------------
 
-function mergeCues(cx: Context): void {
+function mergeCues(db: Db, cx: Context): void {
 	if (cx.batch.cues.length === 0) return;
 	const current = statement(
+		db,
 		"SELECT signature AS s, taken_at AS t FROM cue_sets WHERE track_id = @id",
 	);
-	const exists = statement("SELECT 1 AS x FROM tracks WHERE id = @id");
-	const clear = statement("DELETE FROM cues WHERE track_id = @id");
+	const exists = statement(db, "SELECT 1 AS x FROM tracks WHERE id = @id");
+	const clear = statement(db, "DELETE FROM cues WHERE track_id = @id");
 	const put = statement(
+		db,
 		`INSERT INTO cues (track_id, idx, kind, start_ms, end_ms, color, color_table_index, comment, active_loop, beat_loop_size)
 		 VALUES (@id, @idx, @kind, @start, @end, @color, @cti, @comment, @active, @size)`,
 	);
 	const set = statement(
+		db,
 		`INSERT INTO cue_sets (track_id, device_id, taken_at, at, signature) VALUES (@id, @d, @taken, @now, @sig)
 		 ON CONFLICT(track_id) DO UPDATE SET device_id = @d, taken_at = @taken, at = @now, signature = @sig`,
 	);
-	db().transaction(() => {
+	db.transaction(() => {
 		let logged = 0;
 		for (const entry of cx.batch.cues) {
 			if (!exists.get({ id: entry.trackId })) continue;
@@ -418,7 +450,7 @@ function mergeCues(cx: Context): void {
 				now: cx.now.getTime(),
 				sig: JSON.stringify(signature),
 			});
-			insertChange({
+			insertChange(db, {
 				entity: "track",
 				entityId: entry.trackId,
 				field: "cues",
@@ -432,18 +464,19 @@ function mergeCues(cx: Context): void {
 		}
 		if (logged > 0) {
 			cx.counts.cues = logged;
-			db().transaction((tx) => ensureBatch(tx, cx.info, logged, cx.now));
+			db.transaction((tx) => ensureBatch(tx, cx.info, logged, cx.now));
 		}
 	});
 }
 
-function mergePlays(cx: Context): void {
+function mergePlays(db: Db, cx: Context): void {
 	if (cx.batch.plays.length === 0) return;
 	const insert = statement(
+		db,
 		"INSERT OR IGNORE INTO plays (track_id, device_id, played_at) VALUES (@t, @d, @at)",
 	);
 	const touched = new Set<string>();
-	db().transaction(() => {
+	db.transaction(() => {
 		for (const play of cx.batch.plays) {
 			if (
 				insert.run({ t: play.trackId, d: cx.deviceId, at: play.playedAt })
@@ -452,6 +485,7 @@ function mergePlays(cx: Context): void {
 				touched.add(play.trackId);
 		}
 		const refresh = statement(
+			db,
 			`UPDATE tracks SET
 				play_count = (SELECT count(*) FROM plays WHERE track_id = tracks.id),
 				last_played_at = (SELECT max(played_at) FROM plays WHERE track_id = tracks.id)
@@ -464,9 +498,10 @@ function mergePlays(cx: Context): void {
 
 // -- playlists -------------------------------------------------------------------
 
-export function playlistMembers(id: string): string[] {
+export function playlistMembers(db: Db, id: string): string[] {
 	return (
 		statement(
+			db,
 			"SELECT track_id AS t FROM playlist_tracks WHERE playlist_id = @id ORDER BY position, track_id",
 		).all({ id }) as { t: string }[]
 	).map((row) => row.t);
@@ -475,13 +510,15 @@ export function playlistMembers(id: string): string[] {
 // A playlist's content as a device sees it: name, folder and ordered tracks, with its
 // place among its siblings.
 export function playlistContent(
+	db: Db,
 	id: string,
 	members?: readonly string[],
 ): string | null {
-	const row = getPlaylist(id);
+	const row = getPlaylist(db, id);
 	if (!row) return null;
 	const rank = (
 		statement(
+			db,
 			"SELECT count(*) AS n FROM playlists WHERE parent_id IS @p AND (position < @pos OR (position = @pos AND id < @id))",
 		).get({ p: row.parentId, pos: row.position, id }) as { n: number }
 	).n;
@@ -490,12 +527,18 @@ export function playlistContent(
 		parent: row.parentId,
 		kind: row.kind,
 		rank,
-		tracks: members ?? (row.kind === "manual" ? playlistMembers(id) : []),
+		tracks: members ?? (row.kind === "manual" ? playlistMembers(db, id) : []),
 	});
 }
 
-const setStamp = (deviceId: string, rbId: string, stamp: string | null) =>
+const setStamp = (
+	db: Db,
+	deviceId: string,
+	rbId: string,
+	stamp: string | null,
+) =>
 	statement(
+		db,
 		"UPDATE rekordbox_links SET stamp = @s WHERE device_id = @d AND kind = 'playlist' AND rb_id = @rb",
 	).run({
 		d: deviceId,
@@ -504,24 +547,26 @@ const setStamp = (deviceId: string, rbId: string, stamp: string | null) =>
 	});
 
 function applyDeviceOrder(
+	db: Db,
 	cx: Context,
 	playlistId: string,
 	order: readonly string[],
 ): void {
-	db().transaction((tx) =>
-		reorderMembers(tx, cx.info, playlistId, order, cx.now),
+	db.transaction((tx) =>
+		reorderMembers(db, tx, cx.info, playlistId, order, cx.now),
 	);
 }
 
-function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
+function mergePlaylist(db: Db, cx: Context, p: ImportPlaylist): boolean {
 	const { deviceId } = cx;
 	if (p.kind === "smart") {
 		cx.counts.smartSkipped = (cx.counts.smartSkipped ?? 0) + 1;
 		return true;
 	}
-	let hid = anyLinkRef(deviceId, p.playlistId);
-	if (hid && !getPlaylist(hid)) {
+	let hid = anyLinkRef(db, deviceId, p.playlistId);
+	if (hid && !getPlaylist(db, hid)) {
 		statement(
+			db,
 			"DELETE FROM rekordbox_links WHERE device_id = @d AND kind = 'playlist' AND rb_id = @rb",
 		).run({
 			d: deviceId,
@@ -532,8 +577,11 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 
 	if (p.change === "removed") {
 		if (hid) {
-			db().transaction((tx) => removeNode(tx, cx.info, hid as string, cx.now));
+			db.transaction((tx) =>
+				removeNode(db, tx, cx.info, hid as string, cx.now),
+			);
 			statement(
+				db,
 				"DELETE FROM rekordbox_links WHERE device_id = @d AND kind = 'playlist' AND ref_id = @ref",
 			).run({
 				d: deviceId,
@@ -548,7 +596,7 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 	if (!hid) {
 		const parentRb = p.parent?.after ?? null;
 		const parentHub = parentRb
-			? linkRef(deviceId, "playlist", parentRb)
+			? linkRef(db, deviceId, "playlist", parentRb)
 			: undefined;
 		// Wait for a parent folder that arrives in this same import.
 		if (
@@ -556,11 +604,12 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 			!parentHub &&
 			cx.batch.playlists.some((o) => o.playlistId === parentRb && o !== p)
 		) {
-			if (!anyLinkRef(deviceId, parentRb)) return false;
+			if (!anyLinkRef(db, deviceId, parentRb)) return false;
 		}
 		const kind = p.kind === "folder" ? "folder" : "manual";
-		const node = db().transaction((tx) =>
+		const node = db.transaction((tx) =>
 			createNode(
+				db,
 				tx,
 				cx.info,
 				{
@@ -573,6 +622,7 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 		);
 		hid = node.id;
 		upsertLink(
+			db,
 			deviceId,
 			"playlist",
 			p.playlistId,
@@ -581,15 +631,26 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 		);
 		// Children that were waiting for this folder.
 		for (const waiting of statement(
+			db,
 			"SELECT rb_id AS rb, ref_id AS ref FROM rekordbox_links WHERE device_id = @d AND kind = 'playlist' AND via = @via",
 		).all({ d: deviceId, via: `parent:${p.playlistId}` }) as {
 			rb: string;
 			ref: string;
 		}[]) {
-			db().transaction((tx) =>
-				moveNode(tx, cx.info, waiting.ref, hid as string, null, null, cx.now),
+			db.transaction((tx) =>
+				moveNode(
+					db,
+					tx,
+					cx.info,
+					waiting.ref,
+					hid as string,
+					null,
+					null,
+					cx.now,
+				),
 			);
 			statement(
+				db,
 				"UPDATE rekordbox_links SET via = 'import' WHERE device_id = @d AND kind = 'playlist' AND rb_id = @rb",
 			).run({
 				d: deviceId,
@@ -597,22 +658,23 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 			});
 		}
 		if (kind === "manual" && p.order.length > 0)
-			db().transaction((tx) =>
-				addMembers(tx, cx.info, hid as string, p.order, cx.now),
+			db.transaction((tx) =>
+				addMembers(db, tx, cx.info, hid as string, p.order, cx.now),
 			);
 		cx.counts.playlistsAdded = (cx.counts.playlistsAdded ?? 0) + 1;
-		setStamp(deviceId, p.playlistId, playlistContent(hid));
+		setStamp(db, deviceId, p.playlistId, playlistContent(db, hid));
 		return true;
 	}
 
-	const row = getPlaylist(hid);
+	const row = getPlaylist(db, hid);
 	if (!row) return true;
 
 	// name
 	if (p.name && p.name.after !== row.name) {
 		if (p.name.before === row.name) {
-			db().transaction((tx) =>
+			db.transaction((tx) =>
 				renameNode(
+					db,
 					tx,
 					cx.info,
 					hid as string,
@@ -621,11 +683,12 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 				),
 			);
 		} else {
-			const hubAt = lastChange("playlist", hid, "name") ?? 0;
+			const hubAt = lastChange(db, "playlist", hid, "name") ?? 0;
 			const winner = hubAt > cx.batch.takenAt ? "hub" : "device";
 			if (winner === "device")
-				db().transaction((tx) =>
+				db.transaction((tx) =>
 					renameNode(
+						db,
 						tx,
 						cx.info,
 						hid as string,
@@ -634,6 +697,7 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 					),
 				);
 			record(
+				db,
 				cx,
 				"playlist",
 				hid,
@@ -653,10 +717,10 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 	// folder
 	if (p.parent && p.parent.after !== p.parent.before) {
 		const target = p.parent.after
-			? linkRef(deviceId, "playlist", p.parent.after)
+			? linkRef(db, deviceId, "playlist", p.parent.after)
 			: null;
 		const base = p.parent.before
-			? linkRef(deviceId, "playlist", p.parent.before)
+			? linkRef(db, deviceId, "playlist", p.parent.before)
 			: null;
 		if (
 			target !== undefined &&
@@ -664,8 +728,9 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 			row.parentId !== (target ?? null)
 		) {
 			if (row.parentId === (base ?? null)) {
-				db().transaction((tx) =>
+				db.transaction((tx) =>
 					moveNode(
+						db,
 						tx,
 						cx.info,
 						hid as string,
@@ -677,6 +742,7 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 				);
 			} else {
 				record(
+					db,
 					cx,
 					"playlist",
 					hid,
@@ -696,20 +762,21 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 
 	// tracks: sets merge, an order is the later side's
 	if (row.kind === "manual" && p.kind === "playlist") {
-		const have = new Set(playlistMembers(hid));
+		const have = new Set(playlistMembers(db, hid));
 		const adds = p.addedTracks.filter((t) => !have.has(t));
 		const drops = p.removedTracks.filter((t) => have.has(t));
 		if (adds.length > 0)
-			db().transaction((tx) =>
-				addMembers(tx, cx.info, hid as string, adds, cx.now),
+			db.transaction((tx) =>
+				addMembers(db, tx, cx.info, hid as string, adds, cx.now),
 			);
 		if (drops.length > 0)
-			db().transaction((tx) =>
-				removeMembers(tx, cx.info, hid as string, drops, cx.now),
+			db.transaction((tx) =>
+				removeMembers(db, tx, cx.info, hid as string, drops, cx.now),
 			);
 		cx.counts.members = (cx.counts.members ?? 0) + adds.length + drops.length;
 		if (p.reordered) {
 			const since = statement(
+				db,
 				`SELECT max(at) AS at FROM changes WHERE entity = 'playlist' AND entity_id = @id AND field = 'member'
 				 AND before IS NOT NULL AND after IS NOT NULL AND at > @since AND origin != @origin`,
 			).get({ id: hid, since: cx.previousImportAt, origin: cx.origin }) as {
@@ -717,16 +784,17 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 			};
 			const hubReordered = since.at !== null;
 			if (since.at !== null && since.at > cx.batch.takenAt) {
-				const mine = playlistMembers(hid);
-				record(cx, "playlist", hid, "order", null, p.order, mine, "hub", {
+				const mine = playlistMembers(db, hid);
+				record(db, cx, "playlist", hid, "order", null, p.order, mine, "hub", {
 					device: `${p.order.length} tracks`,
 					hub: `${mine.length} tracks`,
 				});
 			} else {
-				const hubSide = hubReordered ? playlistMembers(hid) : null;
-				applyDeviceOrder(cx, hid, p.order);
+				const hubSide = hubReordered ? playlistMembers(db, hid) : null;
+				applyDeviceOrder(db, cx, hid, p.order);
 				if (hubSide)
 					record(
+						db,
 						cx,
 						"playlist",
 						hid,
@@ -746,9 +814,9 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 	}
 
 	// Is the device now what the hub holds? Then there is nothing to send it back.
-	const after = getPlaylist(hid);
+	const after = getPlaylist(db, hid);
 	if (after) {
-		const hubOrder = after.kind === "manual" ? playlistMembers(hid) : [];
+		const hubOrder = after.kind === "manual" ? playlistMembers(db, hid) : [];
 		const deviceHas = new Set(p.order);
 		const equal =
 			after.kind !== "manual" ||
@@ -757,19 +825,19 @@ function mergePlaylist(cx: Context, p: ImportPlaylist): boolean {
 			(p.kind !== "playlist" && deviceHas.size === 0);
 		const nameEqual = after.name === (p.name?.after ?? after.name);
 		if (equal && nameEqual)
-			setStamp(deviceId, p.playlistId, playlistContent(hid));
+			setStamp(db, deviceId, p.playlistId, playlistContent(db, hid));
 	}
 	return true;
 }
 
-function mergePlaylists(cx: Context): void {
+function mergePlaylists(db: Db, cx: Context): void {
 	let queue = [...cx.batch.playlists];
 	for (let pass = 0; pass < 4 && queue.length > 0; pass++) {
 		const later: ImportPlaylist[] = [];
-		for (const p of queue) if (!mergePlaylist(cx, p)) later.push(p);
+		for (const p of queue) if (!mergePlaylist(db, cx, p)) later.push(p);
 		if (later.length === queue.length) {
 			// A parent that never came: these are made at the top level.
-			for (const p of later) mergePlaylist(cx, { ...p, parent: undefined });
+			for (const p of later) mergePlaylist(db, cx, { ...p, parent: undefined });
 			break;
 		}
 		queue = later;
@@ -778,8 +846,13 @@ function mergePlaylists(cx: Context): void {
 
 // -- the entry --------------------------------------------------------------------
 
-export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
+export function importPart(
+	db: Db,
+	deviceId: string,
+	batch: ImportBatch,
+): ImportResult {
 	const done = statement(
+		db,
 		"SELECT result FROM import_parts WHERE batch_id = @b AND part = @p",
 	).get({
 		b: batch.batchId,
@@ -788,6 +861,7 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 	if (done) return JSON.parse(done.result) as ImportResult;
 
 	const device = statement(
+		db,
 		"SELECT name, base_id AS baseId, base_version AS baseVersion, activity FROM devices WHERE id = @id",
 	).get({
 		id: deviceId,
@@ -836,36 +910,42 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 		tagsChanged: false,
 	};
 
-	mergeLinks(cx);
-	mergeTracks(cx);
-	mergeCues(cx);
-	mergePlays(cx);
-	mergePlaylists(cx);
+	mergeLinks(db, cx);
+	mergeTracks(db, cx);
+	mergeCues(db, cx);
+	mergePlays(db, cx);
+	mergePlaylists(db, cx);
 
 	// ANLZ files the hub lacks.
 	const want = new Set<string>();
-	const known = statement("SELECT 1 AS x FROM analysis_blobs WHERE hash = @h");
+	const known = statement(
+		db,
+		"SELECT 1 AS x FROM analysis_blobs WHERE hash = @h",
+	);
 	for (const ref of batch.anlz)
 		if (!known.get({ h: ref.hash })) want.add(ref.hash);
 
 	// The import's first part holds the unmatched tracks (capped by the agent); the Devices place lists them.
 	if (batch.part === 0)
 		statement(
+			db,
 			"UPDATE devices SET activity = json_set(coalesce(activity, '{}'), '$.unmatched', json(@list)) WHERE id = @id",
 		).run({ id: deviceId, list: JSON.stringify(batch.unmatched) });
 
 	const last = batch.part >= batch.parts - 1;
 	if (last) {
 		statement(
+			db,
 			"UPDATE devices SET base_id = @id, base_version = @v WHERE id = @d",
 		).run({
 			d: deviceId,
 			id: batch.next.id,
 			v: batch.next.version,
 		});
-		const stored = statement("SELECT activity FROM devices WHERE id = @id").get(
-			{ id: deviceId },
-		) as { activity: string | null };
+		const stored = statement(
+			db,
+			"SELECT activity FROM devices WHERE id = @id",
+		).get({ id: deviceId }) as { activity: string | null };
 		const merged = stored.activity
 			? (JSON.parse(stored.activity) as Record<string, unknown>)
 			: {};
@@ -874,7 +954,10 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 			// Where the change log stood when this import was merged: a device that has
 			// never exported starts its stream here, so what the hub changed since is sent.
 			seq: (
-				statement("SELECT coalesce(max(seq), 0) AS m FROM changes").get() as {
+				statement(
+					db,
+					"SELECT coalesce(max(seq), 0) AS m FROM changes",
+				).get() as {
 					m: number;
 				}
 			).m,
@@ -885,12 +968,12 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 			appVersion: batch.rekordbox.appVersion,
 			...cx.counts,
 		};
-		statement("UPDATE devices SET activity = @a WHERE id = @id").run({
+		statement(db, "UPDATE devices SET activity = @a WHERE id = @id").run({
 			id: deviceId,
 			a: JSON.stringify(merged),
 		});
 	}
-	if (cx.tagsChanged) enqueue(tagFlush, { batchId: batch.batchId });
+	if (cx.tagsChanged) enqueue(db, tagFlush, { batchId: batch.batchId });
 	if (
 		cx.counts.playlistsAdded ||
 		cx.counts.playlistsChanged ||
@@ -908,6 +991,7 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 		conflicts: cx.conflicts,
 	};
 	statement(
+		db,
 		"INSERT OR REPLACE INTO import_parts (batch_id, part, device_id, parts, result, at) VALUES (@b, @p, @d, @n, @r, @now)",
 	).run({
 		b: batch.batchId,
@@ -919,7 +1003,7 @@ export function importPart(deviceId: string, batch: ImportBatch): ImportResult {
 	});
 	// Old part records go once a week of imports has passed.
 	if (last)
-		statement("DELETE FROM import_parts WHERE at < @before").run({
+		statement(db, "DELETE FROM import_parts WHERE at < @before").run({
 			before: Date.now() - 14 * 86_400_000,
 		});
 	for (const notice of cx.conflicts)

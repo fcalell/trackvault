@@ -8,7 +8,6 @@ import {
 	trackTags,
 } from "../../schema/index.ts";
 import { applyPatches, flushTagWrites, openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { type FileMove, moveTracked } from "../lib/file-ops.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { defineJob } from "../lib/job.ts";
@@ -36,11 +35,10 @@ export interface MergeResult {
 export default defineJob<MergePayload, MergeResult>({
 	kind: "merge",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, id, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
-		const database = db();
-		const groups = database
+		const groups = db
 			.select()
 			.from(dupeGroups)
 			.where(
@@ -64,7 +62,7 @@ export default defineJob<MergePayload, MergeResult>({
 			origin: "ui" as const,
 			label: "Merge duplicates",
 		};
-		openBatch(info);
+		openBatch(db, info);
 		const release = await acquireFs(signal);
 		try {
 			const moves: FileMove[] = [];
@@ -73,23 +71,23 @@ export default defineJob<MergePayload, MergeResult>({
 			progress(0, groups.length, "Planning merges");
 			for (const group of groups) {
 				signal.throwIfAborted();
-				const memberIds = database
+				const memberIds = db
 					.select({ trackId: dupeMembers.trackId })
 					.from(dupeMembers)
 					.where(eq(dupeMembers.groupId, group.id))
 					.all()
 					.map((row) => row.trackId);
-				const rows = database
+				const rows = db
 					.select()
 					.from(tracks)
 					.where(inArray(tracks.id, memberIds))
 					.all();
-				const fileRows = database
+				const fileRows = db
 					.select()
 					.from(files)
 					.where(and(inArray(files.trackId, memberIds), eq(files.state, "ok")))
 					.all();
-				const tagRows = database
+				const tagRows = db
 					.select()
 					.from(trackTags)
 					.where(inArray(trackTags.trackId, memberIds))
@@ -158,6 +156,7 @@ export default defineJob<MergePayload, MergeResult>({
 
 			// Tags first (the keeper's fills and custom tags), then the quarantine.
 			const applied = applyPatches(
+				db,
 				patches.map((each) => each),
 				info,
 				{
@@ -168,7 +167,7 @@ export default defineJob<MergePayload, MergeResult>({
 						for (const trackId of chunk) {
 							const add = tagAdds.get(trackId);
 							if (!add) continue;
-							const done = applyTagSets(tx, [trackId], add, [], info, now);
+							const done = applyTagSets(db, tx, [trackId], add, [], info, now);
 							touched = touched.concat(done.touched);
 							logged += done.logged;
 						}
@@ -183,6 +182,7 @@ export default defineJob<MergePayload, MergeResult>({
 			);
 			if (onlyTags.length > 0)
 				applyPatches(
+					db,
 					onlyTags.map((keeperId) => ({ id: keeperId, patch: {} })),
 					info,
 					{
@@ -193,7 +193,15 @@ export default defineJob<MergePayload, MergeResult>({
 							for (const trackId of chunk) {
 								const add = tagAdds.get(trackId);
 								if (!add) continue;
-								const done = applyTagSets(tx, [trackId], add, [], info, now);
+								const done = applyTagSets(
+									db,
+									tx,
+									[trackId],
+									add,
+									[],
+									info,
+									now,
+								);
 								touched = touched.concat(done.touched);
 								logged += done.logged;
 							}
@@ -201,16 +209,15 @@ export default defineJob<MergePayload, MergeResult>({
 						},
 					},
 				);
-			const moved = await moveTracked(root, moves, info, {
+			const moved = await moveTracked(db, root, moves, info, {
 				signal,
 				progress: (done) => progress(done, moves.length, "Quarantining copies"),
 			});
 			result.quarantined = moved.moved;
 			result.failed = moved.failed;
-			await flushTagWrites(id, { signal });
+			await flushTagWrites(db, id, { signal });
 			for (const group of groups)
-				database
-					.update(dupeGroups)
+				db.update(dupeGroups)
 					.set({ state: "merged", updatedAt: new Date() })
 					.where(eq(dupeGroups.id, group.id))
 					.run();

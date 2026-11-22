@@ -27,14 +27,14 @@ const GROUP = 50;
 export default defineJob<IntegrityPayload, IntegrityResult>({
 	kind: "integrity",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		if (!(await ffmpegAvailable())) {
 			progress(0, 0, "Needs ffmpeg on the hub's PATH");
 			return { checked: 0, corrupt: 0, warnings: 0, skipped: "needs ffmpeg" };
 		}
-		const todo = healthCandidates("integrity", payload.trackIds);
+		const todo = healthCandidates(db, "integrity", payload.trackIds);
 		const result: IntegrityResult = { checked: 0, corrupt: 0, warnings: 0 };
 		let pending: HealthWrite[] = [];
 		let next = 0;
@@ -61,7 +61,7 @@ export default defineJob<IntegrityPayload, IntegrityResult>({
 				if (pending.length >= GROUP) {
 					const group = pending;
 					pending = [];
-					writeHealth(group);
+					writeHealth(db, group);
 				}
 				progress(result.checked, todo.length, "Decoding files");
 			}
@@ -69,7 +69,7 @@ export default defineJob<IntegrityPayload, IntegrityResult>({
 		try {
 			await Promise.all([worker(), worker()]);
 		} finally {
-			writeHealth(pending);
+			writeHealth(db, pending);
 		}
 		progress(
 			result.checked,

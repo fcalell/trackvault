@@ -6,7 +6,7 @@ import { defineService } from "@slotform/node/server";
 import { isUnderRoot, safeJoin } from "@trackvault/core/paths";
 import { files, inboxItems } from "../../schema/index.ts";
 import { artSize, thumbnail } from "../lib/art.ts";
-import { db } from "../lib/db.ts";
+import type { Db } from "../lib/db.ts";
 import { verifyMediaToken } from "../lib/media-token.ts";
 import { peaksPath } from "../lib/peaks.ts";
 import { parseRange } from "../lib/range.ts";
@@ -30,10 +30,14 @@ const plain = (status: number, text: string): Response =>
 	});
 
 // GET /media/<id>/peaks: the track's waveform, made by the `peaks` job.
-async function servePeaks(request: Request, id: string): Promise<Response> {
+async function servePeaks(
+	env: unknown,
+	request: Request,
+	id: string,
+): Promise<Response> {
 	if (id === "" || id.includes("/")) return plain(404, "Not found");
 	try {
-		const bytes = await readFile(peaksPath(id));
+		const bytes = await readFile(peaksPath(env, id));
 		return new Response(request.method === "HEAD" ? null : bytes, {
 			headers: {
 				"content-type": "application/octet-stream",
@@ -49,10 +53,15 @@ async function servePeaks(request: Request, id: string): Promise<Response> {
 
 // GET /media/<id>/art?size=320: the track's cover, resized once and kept on disk.
 // The thumbnail's name carries the file's hash, so the URL's ETag changes with the art.
-async function serveArt(request: Request, id: string): Promise<Response> {
+async function serveArt(
+	db: Db,
+	env: unknown,
+	request: Request,
+	id: string,
+): Promise<Response> {
 	if (id === "" || id.includes("/")) return plain(404, "Not found");
 	const wanted = Number(new URL(request.url).searchParams.get("size")) || 320;
-	const file = await thumbnail(id, artSize(wanted)).catch(() => null);
+	const file = await thumbnail(db, env, id, artSize(wanted)).catch(() => null);
 	if (!file) return plain(404, "No cover");
 	const info = await stat(file).catch(() => null);
 	if (!info) return plain(404, "No cover");
@@ -72,6 +81,8 @@ async function serveArt(request: Request, id: string): Promise<Response> {
 }
 
 async function serve(
+	db: Db,
+	env: unknown,
 	request: Request,
 	signedIn: (request: Request) => Promise<unknown>,
 ): Promise<Response> {
@@ -83,26 +94,28 @@ async function serve(
 	// session; anything else needs the session the cookie or bearer key holds.
 	const owner = path.split("/")[0] ?? "";
 	if (
-		!verifyMediaToken(owner, url.searchParams.get("t")) &&
+		!verifyMediaToken(env, owner, url.searchParams.get("t")) &&
 		!(await signedIn(request))
 	)
 		return plain(401, "Sign in first");
-	if (path.endsWith("/peaks")) return servePeaks(request, path.slice(0, -6));
-	if (path.endsWith("/art")) return serveArt(request, path.slice(0, -4));
+	if (path.endsWith("/peaks"))
+		return servePeaks(env, request, path.slice(0, -6));
+	if (path.endsWith("/art"))
+		return serveArt(db, env, request, path.slice(0, -4));
 	const id = path;
 	if (id === "" || id.includes("/")) return plain(404, "Not found");
-	const root = readSettings().libraryRoot;
+	const root = readSettings(db).libraryRoot;
 	if (!root) return plain(404, "The library folder is not set");
 	// A track's file, or the file of an inbox item (the preview before it is filed).
 	const row =
-		db()
+		db
 			.select({ path: files.path })
 			.from(files)
 			.where(and(eq(files.trackId, id), eq(files.state, "ok")))
 			.orderBy(files.id)
 			.limit(1)
 			.get() ??
-		db()
+		db
 			.select({ path: inboxItems.path })
 			.from(inboxItems)
 			.where(eq(inboxItems.id, id))
@@ -165,11 +178,11 @@ async function serve(
 // (the session the cookie or bearer token holds, as `/ws` resolves it).
 export default defineService({
 	name: "media",
-	start({ http }) {
+	start({ http, jobContext }) {
 		http.mount("/media", (request) =>
-			serve(request, http.session).catch(() =>
-				plain(500, "Could not read the file"),
-			),
+			jobContext()
+				.then(({ db, env }) => serve(db, env, request, http.session))
+				.catch(() => plain(500, "Could not read the file")),
 		);
 	},
 });

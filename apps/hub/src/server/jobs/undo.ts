@@ -13,7 +13,6 @@ import {
 	flushTagWrites,
 	openBatch,
 } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { type FileMove, type FileValue, moveTracked } from "../lib/file-ops.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { defineJob } from "../lib/job.ts";
@@ -61,9 +60,8 @@ const same = (a: unknown, b: unknown): boolean =>
 export default defineJob<UndoPayload, UndoResult>({
 	kind: "undo",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const database = db();
-		const batch = database
+	async run({ db, id, payload, signal, progress }) {
+		const batch = db
 			.select()
 			.from(batches)
 			.where(eq(batches.id, payload.batchId))
@@ -74,7 +72,7 @@ export default defineJob<UndoPayload, UndoResult>({
 		if (batch.undoneBy && batch.undoneBy !== id)
 			throw new Error("That batch was already undone");
 
-		const rows = database
+		const rows = db
 			.select()
 			.from(changes)
 			.where(eq(changes.batchId, payload.batchId))
@@ -134,7 +132,7 @@ export default defineJob<UndoPayload, UndoResult>({
 			signal.throwIfAborted();
 			const group = trackIds.slice(i, i + CHUNK);
 			const current = new Map(
-				database
+				db
 					.select()
 					.from(tracks)
 					.where(inArray(tracks.id, group))
@@ -160,8 +158,8 @@ export default defineJob<UndoPayload, UndoResult>({
 			origin: "ui" as const,
 			label: `Undo: ${batch.label}`,
 		};
-		openBatch(info);
-		const applied = applyPatches(patches, info, {
+		openBatch(db, info);
+		const applied = applyPatches(db, patches, info, {
 			signal,
 			progress: (handled) => progress(handled, total, "Restoring values"),
 		});
@@ -170,7 +168,7 @@ export default defineJob<UndoPayload, UndoResult>({
 		// -- custom tags -------------------------------------------------------
 		for (const [trackId, set] of tagSets) {
 			signal.throwIfAborted();
-			const names = database
+			const names = db
 				.select({ name: tags.name })
 				.from(trackTags)
 				.innerJoin(tags, eq(tags.id, trackTags.tagId))
@@ -183,11 +181,11 @@ export default defineJob<UndoPayload, UndoResult>({
 				continue;
 			}
 			let version = 0;
-			database.transaction((tx) => {
-				version = bumpVersion(tx);
+			db.transaction((tx) => {
+				version = bumpVersion(db, tx);
 				const now = new Date();
 				setTagNames(tx, trackId, set.before, now);
-				insertChange({
+				insertChange(db, {
 					entity: "track",
 					entityId: trackId,
 					field: "tags",
@@ -217,8 +215,8 @@ export default defineJob<UndoPayload, UndoResult>({
 			}));
 		if (playlistRows.length > 0) {
 			progress(0, playlistRows.length, "Restoring playlists");
-			const undone = database.transaction((tx) =>
-				undoPlaylistChanges(tx, info, playlistRows, new Date()),
+			const undone = db.transaction((tx) =>
+				undoPlaylistChanges(db, tx, info, playlistRows, new Date()),
 			);
 			result.restored += undone.restored;
 			result.skipped += undone.skipped;
@@ -232,7 +230,7 @@ export default defineJob<UndoPayload, UndoResult>({
 				row.after === null,
 		);
 		if (removed.length > 0) {
-			database.transaction((tx) => {
+			db.transaction((tx) => {
 				const now = new Date();
 				// A genre first, so its aliases find it.
 				for (const row of removed) {
@@ -246,7 +244,7 @@ export default defineJob<UndoPayload, UndoResult>({
 					const value = row.before as AliasValue;
 					if (restoreAlias(tx, row.entityId as AliasKind, value, now)) {
 						result.restored++;
-						insertChange({
+						insertChange(db, {
 							entity: row.entity,
 							entityId: row.entityId,
 							field: row.field,
@@ -272,14 +270,14 @@ export default defineJob<UndoPayload, UndoResult>({
 		}
 
 		// -- files: moved or quarantined ones return --------------------------
-		const root = readSettings().libraryRoot;
+		const root = readSettings(db).libraryRoot;
 		if (fileMoves.size > 0) {
 			if (!root) throw new Error("The library folder is not set");
 			const release = await acquireFs(signal);
 			try {
 				const moves: FileMove[] = [];
 				for (const [fileId, move] of fileMoves) {
-					const row = database
+					const row = db
 						.select()
 						.from(files)
 						.where(and(eq(files.id, fileId)))
@@ -304,7 +302,7 @@ export default defineJob<UndoPayload, UndoResult>({
 					});
 				}
 				moves.reverse();
-				const moved = await moveTracked(root, moves, info, {
+				const moved = await moveTracked(db, root, moves, info, {
 					signal,
 					progress: (done) => progress(done, moves.length, "Moving files back"),
 				});
@@ -321,15 +319,14 @@ export default defineJob<UndoPayload, UndoResult>({
 		}
 
 		// -- the files' tags --------------------------------------------------
-		const written = await flushTagWrites(id, {
+		const written = await flushTagWrites(db, id, {
 			signal,
 			progress: (done, of, message) => progress(done, of, message),
 		});
 		result.failed += written.failed;
 		result.errors.push(...written.errors);
 
-		database
-			.update(batches)
+		db.update(batches)
 			.set({ undoneBy: id })
 			.where(eq(batches.id, payload.batchId))
 			.run();

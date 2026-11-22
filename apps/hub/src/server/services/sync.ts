@@ -13,6 +13,7 @@ import {
 	UploadInit,
 } from "@trackvault/core/sync";
 import { devicesChannel } from "../../shared/channels.ts";
+import type { Db } from "../lib/db.ts";
 import { assertHash, hasBlob, putBlob, readBlob } from "../lib/sync/anlz.ts";
 import {
 	recordState,
@@ -54,35 +55,44 @@ type SessionOf = (
 	request: Request,
 ) => Promise<{ session: { id: string } } | null>;
 
-async function route(request: Request, deviceId: string): Promise<Response> {
+async function route(
+	db: Db,
+	env: unknown,
+	request: Request,
+	deviceId: string,
+): Promise<Response> {
 	const path = new URL(request.url).pathname.replace(/^\/sync/, "") || "/";
 	const method = request.method;
 	const match = (pattern: RegExp) => pattern.exec(path);
 
 	if (method === "POST" && path === "/hello") {
 		const hello = await body(request, DeviceHello);
-		return json(registerDevice(deviceId, hello));
+		return json(registerDevice(db, deviceId, hello));
 	}
 	if (method === "POST" && path === "/manifest") {
 		const req = await body(request, ManifestRequest);
-		touchDevice(deviceId);
-		return json(manifestPage(req.cursor, req.limit));
+		touchDevice(db, deviceId);
+		return json(manifestPage(db, req.cursor, req.limit));
 	}
 	let m = match(/^\/files\/([^/]+)$/);
 	if (m && (method === "GET" || method === "HEAD"))
-		return serveFile(request, decodeURIComponent(m[1] as string));
+		return serveFile(db, request, decodeURIComponent(m[1] as string));
 	if (method === "POST" && path === "/state") {
-		recordState(deviceId, await body(request, StateReport));
+		recordState(db, deviceId, await body(request, StateReport));
 		return ok();
 	}
 	if (method === "POST" && path === "/inbox/check")
-		return json(inboxCheck((await body(request, InboxCheckRequest)).items));
+		return json(inboxCheck(db, (await body(request, InboxCheckRequest)).items));
 	if (method === "POST" && path === "/inbox/uploads")
-		return json(await startUpload(deviceId, await body(request, UploadInit)));
+		return json(
+			await startUpload(db, env, deviceId, await body(request, UploadInit)),
+		);
 	m = match(/^\/inbox\/uploads\/([^/]+)\/complete$/);
 	if (m && method === "POST")
 		return json(
 			await completeUpload(
+				db,
+				env,
 				deviceId,
 				decodeURIComponent(m[1] as string),
 				await body(request, UploadComplete),
@@ -91,28 +101,28 @@ async function route(request: Request, deviceId: string): Promise<Response> {
 	m = match(/^\/inbox\/uploads\/([^/]+)$/);
 	if (m) {
 		const id = decodeURIComponent(m[1] as string);
-		if (method === "GET") return json(uploadStatus(deviceId, id));
+		if (method === "GET") return json(uploadStatus(db, deviceId, id));
 		if (method === "PUT") {
 			const offset = Number(new URL(request.url).searchParams.get("offset"));
-			return json(await receiveChunk(deviceId, id, offset, request));
+			return json(await receiveChunk(db, env, deviceId, id, offset, request));
 		}
 		if (method === "DELETE") {
-			await abortUpload(deviceId, id);
+			await abortUpload(db, env, deviceId, id);
 			return ok();
 		}
 	}
 	if (method === "POST" && path === "/rekordbox/import") {
 		const part = await body(request, ImportBatch);
-		touchDevice(deviceId);
-		return json(importPart(deviceId, part));
+		touchDevice(db, deviceId);
+		return json(importPart(db, deviceId, part));
 	}
 	if (method === "POST" && path === "/rekordbox/export") {
 		const req = await body(request, ExportRequest);
-		touchDevice(deviceId);
-		return json(exportPage(deviceId, req));
+		touchDevice(db, deviceId);
+		return json(exportPage(db, deviceId, req));
 	}
 	if (method === "POST" && path === "/rekordbox/ack") {
-		ackExport(deviceId, await body(request, ExportAck));
+		ackExport(db, deviceId, await body(request, ExportAck));
 		return ok();
 	}
 	m = match(/^\/anlz\/([^/]+)$/);
@@ -120,9 +130,11 @@ async function route(request: Request, deviceId: string): Promise<Response> {
 		const hash = decodeURIComponent(m[1] as string);
 		assertHash(hash);
 		if (method === "HEAD")
-			return new Response(null, { status: (await hasBlob(hash)) ? 200 : 404 });
+			return new Response(null, {
+				status: (await hasBlob(env, hash)) ? 200 : 404,
+			});
 		if (method === "GET")
-			return new Response(await readBlob(hash), {
+			return new Response(await readBlob(env, hash), {
 				headers: {
 					"content-type": "application/octet-stream",
 					"cache-control": "private, max-age=31536000, immutable",
@@ -131,6 +143,8 @@ async function route(request: Request, deviceId: string): Promise<Response> {
 		if (method === "PUT") {
 			const url = new URL(request.url);
 			await putBlob(
+				db,
+				env,
 				deviceId,
 				hash,
 				url.searchParams.get("trackId"),
@@ -143,7 +157,12 @@ async function route(request: Request, deviceId: string): Promise<Response> {
 	throw new SyncError("not-found", "No such route");
 }
 
-async function handle(request: Request, session: SessionOf): Promise<Response> {
+async function handle(
+	db: Db,
+	env: unknown,
+	request: Request,
+	session: SessionOf,
+): Promise<Response> {
 	try {
 		// Only a device key: a browser's cookie is no agent.
 		if (!/^bearer\s+stk_/i.test(request.headers.get("authorization") ?? ""))
@@ -156,7 +175,7 @@ async function handle(request: Request, session: SessionOf): Promise<Response> {
 				"protocol-unsupported",
 				`This hub speaks protocol ${PROTOCOL_VERSION}`,
 			);
-		return await route(request, found.session.id);
+		return await route(db, env, request, found.session.id);
 	} catch (error) {
 		return failure(error);
 	}
@@ -164,7 +183,7 @@ async function handle(request: Request, session: SessionOf): Promise<Response> {
 
 export default defineService({
 	name: "sync",
-	start({ http, ws, log }) {
+	start({ http, ws, log, jobContext }) {
 		const channel = ws.channel(devicesChannel, {
 			onSubscribe(conn) {
 				const id = (conn.session as { session?: { id?: string } } | null)
@@ -180,15 +199,18 @@ export default defineService({
 			},
 		});
 		bindDevicesChannel(channel);
-		http.mount("/sync", (request) =>
-			handle(request, http.session as SessionOf),
-		);
+		http.mount("/sync", async (request) => {
+			const { db, env } = await jobContext();
+			return handle(db, env, request, http.session as SessionOf);
+		});
 		const tidy = setInterval(() => {
-			purgeStaleUploads().catch((error) =>
-				log.error(
-					`sync: ${error instanceof Error ? error.message : String(error)}`,
-				),
-			);
+			jobContext()
+				.then(({ db, env }) => purgeStaleUploads(db, env))
+				.catch((error) =>
+					log.error(
+						`sync: ${error instanceof Error ? error.message : String(error)}`,
+					),
+				);
 		}, 3600_000);
 		return () => {
 			clearInterval(tidy);

@@ -25,6 +25,7 @@ import type {
 	UploadStatus,
 } from "@trackvault/core/sync";
 import { requestInbox } from "../../services/inbox.ts";
+import type { Db } from "../db.ts";
 import { INBOX_DIR } from "../inbox/paths.ts";
 import { freeName } from "../quarantine.ts";
 import { statement } from "../raw.ts";
@@ -61,16 +62,19 @@ const busy = new Set<string>();
 
 // Audio the hub has (a track) or already holds in its inbox, rejected files included:
 // an agent does not send what the owner turned away.
-const has = (audioHash: string): boolean =>
+const has = (db: Db, audioHash: string): boolean =>
 	statement(
+		db,
 		`SELECT 1 AS x FROM tracks WHERE audio_hash = @h
 		 UNION ALL SELECT 1 FROM inbox_items WHERE audio_hash = @h AND state != 'failed' LIMIT 1`,
 	).get({ h: audioHash }) !== undefined;
 
 export function inboxCheck(
+	db: Db,
 	items: Array<{ audioHash: string }>,
 ): InboxCheckResponse {
 	const found = statement(
+		db,
 		`SELECT audio_hash AS h FROM tracks WHERE audio_hash IN (SELECT value FROM json_each(@h))
 		 UNION SELECT audio_hash FROM uploads WHERE state = 'complete' AND audio_hash IN (SELECT value FROM json_each(@h))
 		 UNION SELECT audio_hash FROM inbox_items WHERE state != 'failed' AND audio_hash IN (SELECT value FROM json_each(@h))`,
@@ -80,8 +84,8 @@ export function inboxCheck(
 	return { known: found.map((row) => row.h) };
 }
 
-function owned(deviceId: string, uploadId: string): UploadRow {
-	const row = statement(`${SELECT} WHERE id = @id`).get({ id: uploadId }) as
+function owned(db: Db, deviceId: string, uploadId: string): UploadRow {
+	const row = statement(db, `${SELECT} WHERE id = @id`).get({ id: uploadId }) as
 		| UploadRow
 		| undefined;
 	if (!row || row.device_id !== deviceId)
@@ -90,12 +94,14 @@ function owned(deviceId: string, uploadId: string): UploadRow {
 }
 
 export async function startUpload(
+	db: Db,
+	env: unknown,
 	deviceId: string,
 	init: UploadInit,
 ): Promise<UploadInitResponse> {
 	if (init.size > MAX_SIZE)
 		throw new SyncError("too-large", "That file is too large");
-	if (has(init.audioHash))
+	if (has(db, init.audioHash))
 		return {
 			uploadId: "",
 			status: "exists",
@@ -103,6 +109,7 @@ export async function startUpload(
 			chunkSize: CHUNK_SIZE,
 		};
 	const found = statement(
+		db,
 		`${SELECT} WHERE device_id = @d AND file_hash = @h`,
 	).get({
 		d: deviceId,
@@ -111,13 +118,14 @@ export async function startUpload(
 	const now = Date.now();
 	if (found && found.state === "receiving") {
 		// What is on disk decides where to resume.
-		const onDisk = await stat(uploadPath(found.id)).then(
+		const onDisk = await stat(uploadPath(env, found.id)).then(
 			(s) => s.size,
 			() => 0,
 		);
 		const received = Math.min(found.received, onDisk);
 		if (received !== found.received)
 			statement(
+				db,
 				"UPDATE uploads SET received = @r, updated_at = @now WHERE id = @id",
 			).run({ id: found.id, r: received, now });
 		return {
@@ -137,6 +145,7 @@ export async function startUpload(
 	const id = found?.id ?? randomUUID();
 	if (found) {
 		statement(
+			db,
 			"UPDATE uploads SET state = 'receiving', received = 0, size = @size, name = @name, source_rel_path = @src, mtime_ms = @mtime, audio_hash = @audio, updated_at = @now WHERE id = @id",
 		).run({
 			id,
@@ -149,6 +158,7 @@ export async function startUpload(
 		});
 	} else {
 		statement(
+			db,
 			`INSERT INTO uploads (id, device_id, audio_hash, file_hash, size, name, source_rel_path, mtime_ms, received, state, created_at, updated_at)
 			 VALUES (@id, @d, @audio, @hash, @size, @name, @src, @mtime, 0, 'receiving', @now, @now)`,
 		).run({
@@ -163,22 +173,28 @@ export async function startUpload(
 			now,
 		});
 	}
-	await rm(uploadPath(id), { force: true });
+	await rm(uploadPath(env, id), { force: true });
 	return { uploadId: id, status: "new", received: 0, chunkSize: CHUNK_SIZE };
 }
 
-export function uploadStatus(deviceId: string, uploadId: string): UploadStatus {
-	const row = owned(deviceId, uploadId);
+export function uploadStatus(
+	db: Db,
+	deviceId: string,
+	uploadId: string,
+): UploadStatus {
+	const row = owned(db, deviceId, uploadId);
 	return { received: row.received, size: row.size, state: row.state };
 }
 
 export async function receiveChunk(
+	db: Db,
+	env: unknown,
 	deviceId: string,
 	uploadId: string,
 	offset: number,
 	request: Request,
 ): Promise<UploadChunkResponse> {
-	const row = owned(deviceId, uploadId);
+	const row = owned(db, deviceId, uploadId);
 	if (row.state !== "receiving")
 		throw new SyncError("not-found", "That upload is over");
 	if (busy.has(uploadId))
@@ -191,7 +207,7 @@ export async function receiveChunk(
 		});
 	if (!request.body) throw new SyncError("bad-request", "No chunk body");
 	busy.add(uploadId);
-	const path = uploadPath(uploadId);
+	const path = uploadPath(env, uploadId);
 	try {
 		await mkdir(dirname(path), { recursive: true });
 		// A chunk at 0 starts over; anything else appends where the hub stopped.
@@ -216,6 +232,7 @@ export async function receiveChunk(
 		);
 		const received = offset + written;
 		statement(
+			db,
 			"UPDATE uploads SET received = @r, updated_at = @now WHERE id = @id",
 		).run({ id: uploadId, r: received, now: Date.now() });
 		return { received };
@@ -226,6 +243,7 @@ export async function receiveChunk(
 			() => 0,
 		);
 		statement(
+			db,
 			"UPDATE uploads SET received = @r, updated_at = @now WHERE id = @id",
 		).run({ id: uploadId, r: onDisk, now: Date.now() });
 		if (error instanceof SyncError) throw error;
@@ -241,13 +259,16 @@ export async function receiveChunk(
 }
 
 export async function abortUpload(
+	db: Db,
+	env: unknown,
 	deviceId: string,
 	uploadId: string,
 ): Promise<void> {
-	const row = owned(deviceId, uploadId);
+	const row = owned(db, deviceId, uploadId);
 	if (row.state === "complete") return;
-	await rm(uploadPath(uploadId), { force: true });
+	await rm(uploadPath(env, uploadId), { force: true });
 	statement(
+		db,
 		"UPDATE uploads SET state = 'aborted', received = 0, updated_at = @now WHERE id = @id",
 	).run({ id: uploadId, now: Date.now() });
 }
@@ -265,11 +286,13 @@ async function moveAcross(from: string, to: string): Promise<void> {
 }
 
 export async function completeUpload(
+	db: Db,
+	env: unknown,
 	deviceId: string,
 	uploadId: string,
 	done: UploadComplete,
 ): Promise<UploadCompleteResponse> {
-	const row = owned(deviceId, uploadId);
+	const row = owned(db, deviceId, uploadId);
 	if (row.state === "complete")
 		return { status: "accepted", inboxId: row.id, trackId: null };
 	if (row.state !== "receiving")
@@ -282,7 +305,7 @@ export async function completeUpload(
 		throw new SyncError("busy", "Still working on this upload", undefined, 2);
 	busy.add(uploadId);
 	try {
-		const part = uploadPath(uploadId);
+		const part = uploadPath(env, uploadId);
 		const identity = await hashFile(part).catch(() => null);
 		if (
 			!identity ||
@@ -292,6 +315,7 @@ export async function completeUpload(
 		) {
 			await rm(part, { force: true });
 			statement(
+				db,
 				"UPDATE uploads SET state = 'aborted', received = 0, updated_at = @now WHERE id = @id",
 			).run({ id: uploadId, now: Date.now() });
 			throw new SyncError(
@@ -299,14 +323,15 @@ export async function completeUpload(
 				"The file does not hash to what was declared",
 			);
 		}
-		if (has(identity.audioHash)) {
+		if (has(db, identity.audioHash)) {
 			await rm(part, { force: true });
 			statement(
+				db,
 				"UPDATE uploads SET state = 'complete', updated_at = @now WHERE id = @id",
 			).run({ id: uploadId, now: Date.now() });
 			return { status: "duplicate", inboxId: null, trackId: null };
 		}
-		const root = readSettings().libraryRoot;
+		const root = readSettings(db).libraryRoot;
 		if (!root)
 			throw new SyncError(
 				"busy",
@@ -314,9 +339,11 @@ export async function completeUpload(
 				undefined,
 				60,
 			);
-		const device = statement("SELECT name FROM devices WHERE id = @id").get({
-			id: deviceId,
-		}) as { name: string } | undefined;
+		const device = statement(db, "SELECT name FROM devices WHERE id = @id").get(
+			{
+				id: deviceId,
+			},
+		) as { name: string } | undefined;
 		const hint = (row.source_rel_path ?? row.name)
 			.split("/")
 			.filter((s) => s && s !== "." && s !== "..")
@@ -332,10 +359,11 @@ export async function completeUpload(
 		await moveAcross(part, target);
 		await utimes(target, new Date(), new Date(row.mtime_ms)).catch(() => {});
 		statement(
+			db,
 			"UPDATE uploads SET state = 'complete', landed_path = @p, updated_at = @now WHERE id = @id",
 		).run({ id: uploadId, p: landed, now: Date.now() });
 		// The inbox pipeline takes the file from here; the part file is gone.
-		requestInbox();
+		requestInbox(db);
 		return { status: "accepted", inboxId: row.id, trackId: null };
 	} finally {
 		busy.delete(uploadId);
@@ -343,13 +371,14 @@ export async function completeUpload(
 }
 
 // Receiving files that nobody finished are cleaned up after a week.
-export async function purgeStaleUploads(): Promise<number> {
+export async function purgeStaleUploads(db: Db, env: unknown): Promise<number> {
 	const old = statement(
+		db,
 		"SELECT id FROM uploads WHERE state != 'complete' AND updated_at < @before",
 	).all({ before: Date.now() - 7 * 86_400_000 }) as { id: string }[];
 	for (const { id } of old) {
-		await rm(uploadPath(id), { force: true });
-		statement("DELETE FROM uploads WHERE id = @id").run({ id });
+		await rm(uploadPath(env, id), { force: true });
+		statement(db, "DELETE FROM uploads WHERE id = @id").run({ id });
 	}
 	return old.length;
 }

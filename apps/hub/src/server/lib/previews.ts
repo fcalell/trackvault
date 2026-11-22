@@ -1,6 +1,6 @@
 import { sql } from "@slotform/db/orm";
 import { previews } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { inserter, statement } from "./raw.ts";
 
 export interface PreviewRow {
@@ -19,15 +19,18 @@ const insertPreview = inserter(previews);
 export class PreviewWriter {
 	private pos = 0;
 	private pending: PreviewRow[] = [];
+	private readonly db: Db;
 	private readonly jobId: string;
 
 	// `fields` limits "the same kind" to previews run over the same fields.
-	constructor(jobId: string, kind: string, fields?: readonly string[]) {
+	constructor(db: Db, jobId: string, kind: string, fields?: readonly string[]) {
+		this.db = db;
 		this.jobId = jobId;
 		statement(
+			db,
 			"DELETE FROM previews WHERE job_id IN (SELECT id FROM jobs WHERE kind = @kind AND id != @id AND (@fields IS NULL OR json_extract(payload, '$.fields') = @fields))",
 		).run({ kind, id: jobId, fields: fields ? JSON.stringify(fields) : null });
-		statement("DELETE FROM previews WHERE job_id = @id").run({ id: jobId });
+		statement(db, "DELETE FROM previews WHERE job_id = @id").run({ id: jobId });
 	}
 
 	add(row: PreviewRow): void {
@@ -43,16 +46,16 @@ export class PreviewWriter {
 		if (this.pending.length === 0) return;
 		const group = this.pending;
 		this.pending = [];
-		db().transaction(() => {
+		this.db.transaction(() => {
 			for (const row of group)
-				insertPreview({ ...row, jobId: this.jobId, pos: this.pos++ });
+				insertPreview(this.db, { ...row, jobId: this.jobId, pos: this.pos++ });
 		});
 	}
 }
 
 // Previews older than a day go.
-export function purgeOldPreviews(): void {
-	db().run(
+export function purgeOldPreviews(db: Db): void {
+	db.run(
 		sql`DELETE FROM previews WHERE job_id NOT IN (SELECT id FROM jobs WHERE created_at > ${Date.now() - 24 * 3600 * 1000})`,
 	);
 }

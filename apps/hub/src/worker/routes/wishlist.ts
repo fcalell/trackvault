@@ -20,7 +20,7 @@ import {
 	wishlist as wishlistTable,
 } from "../../schema/index.ts";
 import wishlistJob, { searchIdOf } from "../../server/jobs/wishlist.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { losslessOf } from "../../server/lib/lossless.ts";
 import { NotConfigured, slskdConfigured } from "../../server/lib/slskd.ts";
 import {
@@ -97,10 +97,10 @@ const asRow = (
 });
 
 // The track each want's filed download became, by want id.
-function filedTracks(ids: readonly number[]): Map<number, string> {
+function filedTracks(db: Db, ids: readonly number[]): Map<number, string> {
 	const filed = new Map<number, string>();
 	if (ids.length === 0) return filed;
-	for (const item of db()
+	for (const item of db
 		.select({ wantId: inboxItems.wantId, trackId: inboxItems.trackId })
 		.from(inboxItems)
 		.where(
@@ -112,11 +112,11 @@ function filedTracks(ids: readonly number[]): Map<number, string> {
 	return filed;
 }
 
-function idsOf(selection: z.infer<typeof wantsInput>): number[] {
+function idsOf(db: Db, selection: z.infer<typeof wantsInput>): number[] {
 	const raw =
 		"ids" in selection
 			? selection.ids
-			: db()
+			: db
 					.select({ id: wishlistTable.id })
 					.from(wishlistTable)
 					.where(
@@ -141,10 +141,9 @@ export const wishlist = {
 		reads: ["wishlist", "inboxItems"],
 	})
 		.input(filter)
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const where = whereOf(input);
-			const rows = database
+			const rows = db
 				.select()
 				.from(wishlistTable)
 				.where(where)
@@ -152,10 +151,13 @@ export const wishlist = {
 				.limit(input.limit)
 				.offset(input.offset)
 				.all();
-			const filed = filedTracks(rows.map((row) => row.id));
+			const filed = filedTracks(
+				db,
+				rows.map((row) => row.id),
+			);
 			const total =
-				database.select({ n: count() }).from(wishlistTable).where(where).get()
-					?.n ?? 0;
+				db.select({ n: count() }).from(wishlistTable).where(where).get()?.n ??
+				0;
 			return {
 				data: rows.map((row) => asRow(row, filed.get(row.id) ?? null)),
 				total,
@@ -165,8 +167,8 @@ export const wishlist = {
 
 	counts: procedure({ auth: true, reads: ["wishlist"] })
 		.output(z.record(z.enum(WISHLIST_VIEWS), z.number()))
-		.query(() => {
-			const rows = db()
+		.query(({ context: { db } }) => {
+			const rows = db
 				.select({ status: wishlistTable.status, n: count() })
 				.from(wishlistTable)
 				.groupBy(wishlistTable.status)
@@ -185,21 +187,21 @@ export const wishlist = {
 	})
 		.input(z.object({ id: z.number().int() }))
 		.output(wantRow.extend({ candidates: z.number() }))
-		.query(({ input }) => {
-			const row = db()
+		.query(({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(wishlistTable)
 				.where(eq(wishlistTable.id, input.id))
 				.get();
 			if (!row) throw new ApiError("NOT_FOUND");
 			const candidates =
-				db()
+				db
 					.select({ n: count() })
 					.from(searchResults)
 					.where(eq(searchResults.searchId, searchIdOf(row.id)))
 					.get()?.n ?? 0;
 			return {
-				...asRow(row, filedTracks([row.id]).get(row.id) ?? null),
+				...asRow(row, filedTracks(db, [row.id]).get(row.id) ?? null),
 				candidates,
 			};
 		}),
@@ -213,7 +215,7 @@ export const wishlist = {
 			}),
 		)
 		.output(z.object({ id: z.number(), added: z.boolean() }))
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const want = makeWant("manual", "manual", input.artist, input.title, {
 				mix: input.mix || null,
 			});
@@ -221,10 +223,10 @@ export const wishlist = {
 				throw new ApiError("BAD_REQUEST", {
 					message: "Enter an artist and a title",
 				});
-			const made = addWants([want]);
+			const made = addWants(db, [want]);
 			const id =
 				made.ids[0] ??
-				db()
+				db
 					.select({ id: wishlistTable.id })
 					.from(wishlistTable)
 					.where(eq(wishlistTable.key, wantKeyOf(want)))
@@ -242,8 +244,8 @@ export const wishlist = {
 	})
 		.input(z.object({ trackId: z.string() }))
 		.output(z.object({ id: z.number(), added: z.boolean() }))
-		.mutation(({ input }) => {
-			const track = db()
+		.mutation(({ input, context: { db } }) => {
+			const track = db
 				.select()
 				.from(tracks)
 				.where(eq(tracks.id, input.trackId))
@@ -273,14 +275,14 @@ export const wishlist = {
 				throw new ApiError("BAD_REQUEST", {
 					message: "The track has no usable name",
 				});
-			const made = addWants([want], {
+			const made = addWants(db, [want], {
 				betterThanTrackId: track.id,
 				minFormatScore: have + 0.001,
 				note: `Better than ${track.format.toUpperCase()}${track.bitrate ? ` ${track.bitrate} kbps` : ""}`,
 			});
 			const id =
 				made.ids[0] ??
-				db()
+				db
 					.select({ id: wishlistTable.id })
 					.from(wishlistTable)
 					.where(eq(wishlistTable.key, wantKeyOf(want)))
@@ -293,28 +295,29 @@ export const wishlist = {
 	searchNow: procedure({ auth: true, writes: ["wishlist", "jobs"] })
 		.input(z.object({ wants: wantsInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			if (!slskdConfigured())
+		.mutation(({ input, context: { db } }) => {
+			if (!slskdConfigured(db))
 				throw new ApiError("BAD_REQUEST", {
 					message: new NotConfigured().message,
 				});
-			const ids = idsOf(input.wants);
+			const ids = idsOf(db, input.wants);
 			if (ids.length === 0)
 				throw new ApiError("BAD_REQUEST", {
 					message: "Choose wishlist items first.",
 				});
-			return enqueue(wishlistJob, { wantIds: ids });
+			return enqueue(db, wishlistJob, { wantIds: ids });
 		}),
 
 	// A run over the wants that are due now.
 	searchDue: procedure({ auth: true, writes: ["wishlist", "jobs"] })
 		.output(jobViewSchema)
-		.mutation(() => {
-			if (!slskdConfigured())
+		.mutation(({ context: { db } }) => {
+			if (!slskdConfigured(db))
 				throw new ApiError("BAD_REQUEST", {
 					message: new NotConfigured().message,
 				});
 			return enqueue(
+				db,
 				wishlistJob,
 				{},
 				{ reuse: (existing) => !existing.wantIds },
@@ -324,25 +327,21 @@ export const wishlist = {
 	// Leaves a want alone (ignored), or takes it up again.
 	ignore: procedure({ auth: true, writes: ["wishlist"] })
 		.input(z.object({ wants: wantsInput, ignored: z.boolean() }))
-		.mutation(({ input }) => {
-			for (const id of idsOf(input.wants))
-				setStatus(id, input.ignored ? "ignored" : "wanted", {
+		.mutation(({ input, context: { db } }) => {
+			for (const id of idsOf(db, input.wants))
+				setStatus(db, id, input.ignored ? "ignored" : "wanted", {
 					nextSearchAt: null,
 				});
 		}),
 
 	remove: procedure({ auth: true, writes: ["wishlist", "searchResults"] })
 		.input(z.object({ wants: wantsInput }))
-		.mutation(({ input }) => {
-			const ids = idsOf(input.wants);
+		.mutation(({ input, context: { db } }) => {
+			const ids = idsOf(db, input.wants);
 			for (let i = 0; i < ids.length; i += 400) {
 				const group = ids.slice(i, i + 400);
-				db()
-					.delete(wishlistTable)
-					.where(inArray(wishlistTable.id, group))
-					.run();
-				db()
-					.delete(searchResults)
+				db.delete(wishlistTable).where(inArray(wishlistTable.id, group)).run();
+				db.delete(searchResults)
 					.where(inArray(searchResults.searchId, group.map(searchIdOf)))
 					.run();
 			}

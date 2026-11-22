@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
+import type { JobContext } from "virtual:slotform-procedure";
 import { and, desc, eq, gt, inArray, lt } from "@slotform/db/orm";
-import type { ChannelHandle } from "@slotform/node/server";
+import type { ChannelHandle, ServiceContext } from "@slotform/node/server";
 import { defineService, loadModules } from "@slotform/node/server";
 import { batches, jobs } from "../../schema/index.ts";
 import { type JobView, jobsChannel } from "../../shared/channels.ts";
-import { db } from "../lib/db.ts";
+import type { Db } from "../lib/db.ts";
 import type { AnyJob, JobDefinition } from "../lib/job.ts";
 
 type JobRow = typeof jobs.$inferSelect;
@@ -18,6 +19,8 @@ const BROADCAST_EVERY_MS = 250;
 const PERSIST_EVERY_MS = 1000;
 
 interface Live {
+	// The database of the `jobContext()` the run was started with.
+	db: Db;
 	definition: AnyJob;
 	abort: AbortController;
 	done: number;
@@ -32,17 +35,20 @@ const live = new Map<string, Live>();
 const perKind = new Map<string, number>();
 let channel: JobsChannel | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
+// The running service: its log, and the `jobContext` each pump takes. Null once
+// stopped, so a wake-up after stop does nothing.
+let service: ServiceContext | null = null;
 let pumping = false;
 let stopping = false;
 
 const iso = (date: Date | null): string | null => date?.toISOString() ?? null;
 
 // A finished job names the batch it wrote under its own id, if that changed anything.
-function wroteBatch(row: JobRow): boolean {
+function wroteBatch(db: Db, row: JobRow): boolean {
 	return (
 		row.state !== "queued" &&
 		row.state !== "running" &&
-		db()
+		db
 			.select({ id: batches.id })
 			.from(batches)
 			.where(and(eq(batches.id, row.id), gt(batches.count, 0)))
@@ -50,7 +56,7 @@ function wroteBatch(row: JobRow): boolean {
 	);
 }
 
-function viewOf(row: JobRow): JobView {
+function viewOf(db: Db, row: JobRow): JobView {
 	const running = live.get(row.id);
 	return {
 		id: row.id,
@@ -63,33 +69,33 @@ function viewOf(row: JobRow): JobView {
 		createdAt: row.createdAt.toISOString(),
 		startedAt: iso(row.startedAt),
 		finishedAt: iso(row.finishedAt),
-		batch: wroteBatch(row),
+		batch: wroteBatch(db, row),
 	};
 }
 
-export function toView(row: JobRow): JobView {
-	return viewOf(row);
+export function toView(db: Db, row: JobRow): JobView {
+	return viewOf(db, row);
 }
 
-function readRow(id: string): JobRow | undefined {
-	return db().select().from(jobs).where(eq(jobs.id, id)).get();
+function readRow(db: Db, id: string): JobRow | undefined {
+	return db.select().from(jobs).where(eq(jobs.id, id)).get();
 }
 
-function announce(id: string): void {
-	const row = readRow(id);
-	if (row) channel?.broadcast("upsert", viewOf(row));
+function announce(db: Db, id: string): void {
+	const row = readRow(db, id);
+	if (row) channel?.broadcast("upsert", viewOf(db, row));
 }
 
 // Queues a job and wakes the runner. With `reuse`, a queued or running job of
 // the kind whose payload it accepts is returned instead of a second one.
 export function enqueue<P, R>(
+	db: Db,
 	definition: JobDefinition<P, R>,
 	payload: P,
 	options: { reuse?: (existing: P) => boolean } = {},
 ): JobView {
-	const database = db();
 	if (options.reuse) {
-		const active = database
+		const active = db
 			.select()
 			.from(jobs)
 			.where(
@@ -100,9 +106,9 @@ export function enqueue<P, R>(
 			)
 			.all();
 		const match = active.find((row) => options.reuse?.(row.payload as P));
-		if (match) return viewOf(match);
+		if (match) return viewOf(db, match);
 	}
-	const row = database
+	const row = db
 		.insert(jobs)
 		.values({
 			id: randomUUID(),
@@ -112,51 +118,50 @@ export function enqueue<P, R>(
 		})
 		.returning()
 		.get();
-	channel?.broadcast("upsert", viewOf(row));
-	queueMicrotask(pump);
-	return viewOf(row);
+	channel?.broadcast("upsert", viewOf(db, row));
+	queueMicrotask(() => void pump());
+	return viewOf(db, row);
 }
 
-export function recentJobs(limit = SNAPSHOT_SIZE): JobView[] {
-	return db()
+export function recentJobs(db: Db, limit = SNAPSHOT_SIZE): JobView[] {
+	return db
 		.select()
 		.from(jobs)
 		.orderBy(desc(jobs.createdAt), desc(jobs.id))
 		.limit(limit)
 		.all()
-		.map(viewOf);
+		.map((row) => viewOf(db, row));
 }
 
-export function getJob(id: string): JobView | undefined {
-	const row = readRow(id);
-	return row ? viewOf(row) : undefined;
+export function getJob(db: Db, id: string): JobView | undefined {
+	const row = readRow(db, id);
+	return row ? viewOf(db, row) : undefined;
 }
 
 // Queues a finished job again with the payload it ran with.
-export function retryJob(id: string): JobView | undefined {
-	const row = readRow(id);
+export function retryJob(db: Db, id: string): JobView | undefined {
+	const row = readRow(db, id);
 	const definition = row && registry.get(row.kind);
-	return row && definition ? enqueue(definition, row.payload) : undefined;
+	return row && definition ? enqueue(db, definition, row.payload) : undefined;
 }
 
 // Cancels a queued job at once, and a running one through its signal.
-export function cancelJob(id: string): JobView | undefined {
+export function cancelJob(db: Db, id: string): JobView | undefined {
 	const running = live.get(id);
 	if (running) {
 		running.abort.abort();
-		return getJob(id);
+		return getJob(db, id);
 	}
-	db()
-		.update(jobs)
+	db.update(jobs)
 		.set({ state: "cancelled", finishedAt: new Date() })
 		.where(and(eq(jobs.id, id), eq(jobs.state, "queued")))
 		.run();
-	announce(id);
-	return getJob(id);
+	announce(db, id);
+	return getJob(db, id);
 }
 
 function persist(id: string, state: Live): void {
-	db()
+	state.db
 		.update(jobs)
 		.set({ done: state.done, total: state.total, message: state.message })
 		.where(eq(jobs.id, id))
@@ -170,45 +175,52 @@ function tick(): void {
 		if (!state.dirty) continue;
 		state.dirty = false;
 		if (now - state.persistedAt >= PERSIST_EVERY_MS) persist(id, state);
-		announce(id);
+		announce(state.db, id);
 	}
 }
 
-function finish(id: string, patch: Partial<typeof jobs.$inferInsert>): void {
-	const state = live.get(id);
-	db()
+function finish(
+	id: string,
+	state: Live,
+	patch: Partial<typeof jobs.$inferInsert>,
+): void {
+	state.db
 		.update(jobs)
 		.set({
-			done: state?.done,
-			total: state?.total,
-			message: state?.message,
+			done: state.done,
+			total: state.total,
+			message: state.message,
 			finishedAt: new Date(),
 			...patch,
 		})
 		.where(eq(jobs.id, id))
 		.run();
-	if (state) {
-		perKind.set(
-			state.definition.kind,
-			(perKind.get(state.definition.kind) ?? 1) - 1,
-		);
-		live.delete(id);
-	}
-	announce(id);
-	queueMicrotask(pump);
+	perKind.set(
+		state.definition.kind,
+		(perKind.get(state.definition.kind) ?? 1) - 1,
+	);
+	live.delete(id);
+	announce(state.db, id);
+	queueMicrotask(() => void pump());
 }
 
 // The server is stopping: the row stays running, so the next start resumes it.
-function leaveRunning(id: string, definition: AnyJob): void {
-	const current = live.get(id);
-	if (!current) return;
-	persist(id, current);
-	perKind.set(definition.kind, (perKind.get(definition.kind) ?? 1) - 1);
+function leaveRunning(id: string, state: Live): void {
+	persist(id, state);
+	perKind.set(
+		state.definition.kind,
+		(perKind.get(state.definition.kind) ?? 1) - 1,
+	);
 	live.delete(id);
 }
 
-async function execute(row: JobRow, definition: AnyJob): Promise<void> {
+async function execute(
+	{ db, env }: JobContext,
+	row: JobRow,
+	definition: AnyJob,
+): Promise<void> {
 	const state: Live = {
+		db,
 		definition,
 		abort: new AbortController(),
 		done: row.done,
@@ -219,8 +231,7 @@ async function execute(row: JobRow, definition: AnyJob): Promise<void> {
 	};
 	live.set(row.id, state);
 	perKind.set(definition.kind, (perKind.get(definition.kind) ?? 0) + 1);
-	db()
-		.update(jobs)
+	db.update(jobs)
 		.set({
 			state: "running",
 			attempts: row.attempts + 1,
@@ -229,9 +240,11 @@ async function execute(row: JobRow, definition: AnyJob): Promise<void> {
 		})
 		.where(eq(jobs.id, row.id))
 		.run();
-	announce(row.id);
+	announce(db, row.id);
 	try {
 		const result = await definition.run({
+			db,
+			env,
 			id: row.id,
 			payload: row.payload,
 			signal: state.abort.signal,
@@ -243,27 +256,32 @@ async function execute(row: JobRow, definition: AnyJob): Promise<void> {
 			},
 		});
 		if (stopping && state.abort.signal.aborted) {
-			leaveRunning(row.id, definition);
+			leaveRunning(row.id, state);
 		} else if (state.abort.signal.aborted) {
-			finish(row.id, { state: "cancelled" });
+			finish(row.id, state, { state: "cancelled" });
 		} else {
-			finish(row.id, { state: "done", result: result ?? null });
+			finish(row.id, state, { state: "done", result: result ?? null });
 		}
 	} catch (error) {
 		if (stopping) {
-			leaveRunning(row.id, definition);
+			leaveRunning(row.id, state);
 			return;
 		}
 		const message = error instanceof Error ? error.message : String(error);
-		finish(row.id, { state: "failed", error: message });
+		finish(row.id, state, { state: "failed", error: message });
 	}
 }
 
-function pump(): void {
-	if (pumping || stopping) return;
+// One pass over the queue is one unit of work: one `jobContext()`, whose db and env
+// every job it starts runs with.
+async function pump(): Promise<void> {
+	if (pumping || stopping || !service) return;
+	const { log, jobContext } = service;
 	pumping = true;
 	try {
-		const queued = db()
+		const context = await jobContext();
+		const { db } = context;
+		const queued = db
 			.select()
 			.from(jobs)
 			.where(eq(jobs.state, "queued"))
@@ -273,8 +291,7 @@ function pump(): void {
 		for (const row of queued) {
 			const definition = registry.get(row.kind);
 			if (!definition) {
-				db()
-					.update(jobs)
+				db.update(jobs)
 					.set({
 						state: "failed",
 						error: `unknown job kind: ${row.kind}`,
@@ -282,12 +299,11 @@ function pump(): void {
 					})
 					.where(eq(jobs.id, row.id))
 					.run();
-				announce(row.id);
+				announce(db, row.id);
 				continue;
 			}
 			if (row.attempts >= definition.maxAttempts) {
-				db()
-					.update(jobs)
+				db.update(jobs)
 					.set({
 						state: "failed",
 						error: `gave up after ${row.attempts} starts`,
@@ -295,12 +311,16 @@ function pump(): void {
 					})
 					.where(eq(jobs.id, row.id))
 					.run();
-				announce(row.id);
+				announce(db, row.id);
 				continue;
 			}
 			if ((perKind.get(row.kind) ?? 0) >= definition.concurrency) continue;
-			void execute(row, definition);
+			void execute(context, row, definition);
 		}
+	} catch (error) {
+		log.error(
+			`jobs: ${error instanceof Error ? error.message : String(error)}`,
+		);
 	} finally {
 		pumping = false;
 	}
@@ -320,13 +340,14 @@ async function loadKinds(): Promise<void> {
 
 export default defineService({
 	name: "jobs",
-	async start({ ws, log }) {
+	async start(context) {
+		const { ws, log, jobContext } = context;
 		stopping = false;
+		service = context;
 		await loadKinds();
-		const database = db();
+		const { db } = await jobContext();
 		// Finished jobs age out.
-		database
-			.delete(jobs)
+		db.delete(jobs)
 			.where(
 				and(
 					inArray(jobs.state, ["done", "failed", "cancelled"]),
@@ -335,7 +356,7 @@ export default defineService({
 			)
 			.run();
 		// A job a stop or a crash left running resumes from the top.
-		const resumed = database
+		const resumed = db
 			.update(jobs)
 			.set({ state: "queued", message: "Resuming" })
 			.where(eq(jobs.state, "running"))
@@ -344,14 +365,16 @@ export default defineService({
 		if (resumed > 0) log.info(`jobs: resuming ${resumed} interrupted`);
 
 		channel = ws.channel(jobsChannel, {
-			onSubscribe(conn) {
-				conn.send("snapshot", { jobs: recentJobs() });
+			async onSubscribe(conn) {
+				const { db } = await jobContext();
+				conn.send("snapshot", { jobs: recentJobs(db) });
 			},
 		});
 		ticker = setInterval(tick, BROADCAST_EVERY_MS);
-		queueMicrotask(pump);
+		queueMicrotask(() => void pump());
 		return async () => {
 			stopping = true;
+			service = null;
 			if (ticker) clearInterval(ticker);
 			for (const state of live.values()) state.abort.abort();
 			// Give running jobs a moment to notice the signal and stop.

@@ -11,7 +11,6 @@ import {
 import playlistAdd from "../../server/jobs/playlist-add.ts";
 import playlistRemove from "../../server/jobs/playlist-remove.ts";
 import { CHUNK } from "../../server/lib/changes.ts";
-import { db } from "../../server/lib/db.ts";
 import { SORT_COLUMNS } from "../../server/lib/library-query.ts";
 import { playlistPage, smartCount } from "../../server/lib/playlist-query.ts";
 import { playlistSource } from "../../server/lib/playlist-selection.ts";
@@ -96,15 +95,14 @@ export const playlists = {
 	tree: procedure({
 		auth: true,
 		reads: ["playlists", "playlistTracks", "tracks"],
-	}).query(() => {
-		const database = db();
-		const rows = database
+	}).query(({ context: { db } }) => {
+		const rows = db
 			.select()
 			.from(playlistsTable)
 			.orderBy(asc(playlistsTable.position), asc(playlistsTable.id))
 			.all();
 		const counts = new Map(
-			database
+			db
 				.select({ id: playlistTracks.playlistId, n: count() })
 				.from(playlistTracks)
 				.groupBy(playlistTracks.playlistId)
@@ -127,7 +125,7 @@ export const playlists = {
 				row.kind === "manual"
 					? (counts.get(row.id) ?? 0)
 					: row.kind === "smart" && isSmart(row.rule)
-						? smartCount(database, row.rule as StoredSmart)
+						? smartCount(db, row.rule as StoredSmart)
 						: 0,
 		}));
 	}),
@@ -135,18 +133,18 @@ export const playlists = {
 	// One playlist, with its track count and length, and a smart one's rule in the editor's words.
 	get: procedure({ auth: true, reads: ["playlists", "playlistTracks"] })
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) => {
-			const row = getPlaylist(input.id);
+		.query(({ input, context: { db } }) => {
+			const row = getPlaylist(db, input.id);
 			if (!row) throw new ApiError("NOT_FOUND");
 			const def = isSmart(row.rule) ? (row.rule as StoredSmart) : null;
 			const lines = def ? formatLines(def.rule) : null;
 			const held = def
-				? db()
+				? db
 						.select({ n: count(), ms: sum(tracks.durationMs) })
 						.from(tracks)
 						.where(smartWhere(def))
 						.get()
-				: db()
+				: db
 						.select({ n: count(), ms: sum(tracks.durationMs) })
 						.from(playlistTracks)
 						.innerJoin(tracks, eq(tracks.id, playlistTracks.trackId))
@@ -181,8 +179,8 @@ export const playlists = {
 		reads: ["playlists", "playlistTracks", "tracks"],
 	})
 		.input(z.object({ playlistId: z.string() }))
-		.query(async ({ input }) => {
-			const page = await playlistPage(db(), input);
+		.query(async ({ input, context: { db } }) => {
+			const page = await playlistPage(db, input);
 			if (!page) throw new ApiError("NOT_FOUND");
 			return page;
 		}),
@@ -195,10 +193,11 @@ export const playlists = {
 				parentId,
 			}),
 		)
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				const row = db().transaction((tx) =>
+				const row = db.transaction((tx) =>
 					createNode(
+						db,
 						tx,
 						info(input.kind === "folder" ? "New folder" : "New playlist"),
 						{
@@ -216,11 +215,12 @@ export const playlists = {
 
 	createSmart: procedure({ auth: true, writes: ["playlists"] })
 		.input(z.object({ name, parentId, ...smartInput }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
 				const def = smartOf(input);
-				const row = db().transaction((tx) =>
+				const row = db.transaction((tx) =>
 					createNode(
+						db,
 						tx,
 						info("New smart playlist"),
 						{
@@ -239,11 +239,11 @@ export const playlists = {
 
 	updateSmart: procedure({ auth: true, writes: ["playlists"] })
 		.input(z.object({ id: z.string(), ...smartInput }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
 				const def = smartOf(input);
-				db().transaction((tx) =>
-					setRule(tx, info("Change smart rule"), input.id, def, new Date()),
+				db.transaction((tx) =>
+					setRule(db, tx, info("Change smart rule"), input.id, def, new Date()),
 				);
 				notifyPlaylists();
 			}),
@@ -252,25 +252,25 @@ export const playlists = {
 	// What a rule would hold now, without saving it: the count and the first few tracks.
 	preview: procedure({ auth: true, reads: ["tracks"] })
 		.input(z.object({ ...smartInput }))
-		.query(({ input }) => {
+		.query(({ input, context: { db } }) => {
 			const def = smartOf(input);
-			const database = db();
-			const rows = database
+			const rows = db
 				.select({ id: tracks.id, title: tracks.title, artist: tracks.artist })
 				.from(tracks)
 				.where(smartWhere(def))
 				.orderBy(sql`${tracks.title} collate nocase`, tracks.id)
 				.limit(8)
 				.all();
-			return { count: smartCount(database, def), sample: rows };
+			return { count: smartCount(db, def), sample: rows };
 		}),
 
 	rename: procedure({ auth: true, writes: ["playlists"] })
 		.input(z.object({ id: z.string(), name }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				db().transaction((tx) =>
+				db.transaction((tx) =>
 					renameNode(
+						db,
 						tx,
 						info("Rename playlist"),
 						input.id,
@@ -292,10 +292,11 @@ export const playlists = {
 				before: z.string().nullable().optional(),
 			}),
 		)
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				db().transaction((tx) =>
+				db.transaction((tx) =>
 					moveNode(
+						db,
 						tx,
 						info("Move playlist"),
 						input.id,
@@ -311,12 +312,12 @@ export const playlists = {
 
 	remove: procedure({ auth: true, writes: ["playlists", "playlistTracks"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				const row = getPlaylist(input.id);
+				const row = getPlaylist(db, input.id);
 				if (!row) return;
-				db().transaction((tx) =>
-					removeNode(tx, info(`Delete ${row.name}`), input.id, new Date()),
+				db.transaction((tx) =>
+					removeNode(db, tx, info(`Delete ${row.name}`), input.id, new Date()),
 				);
 				notifyPlaylists();
 			}),
@@ -329,9 +330,9 @@ export const playlists = {
 			z.object({ playlistId: z.string(), tracks: selector(playlistSource) }),
 		)
 		.output(z.object({ added: z.number(), batch: z.string().nullable() }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				const playlist = getPlaylist(input.playlistId);
+				const playlist = getPlaylist(db, input.playlistId);
 				if (!playlist) throw new PlaylistError("That playlist is gone");
 				if (playlist.kind !== "manual")
 					throw new PlaylistError(
@@ -342,13 +343,13 @@ export const playlists = {
 				if ("ids" in input.tracks && input.tracks.ids.length <= CHUNK) {
 					const ids = input.tracks.ids;
 					const batch = info(`Add to ${playlist.name}`);
-					const added = db().transaction((tx) =>
-						addMembers(tx, batch, input.playlistId, ids, new Date()),
+					const added = db.transaction((tx) =>
+						addMembers(db, tx, batch, input.playlistId, ids, new Date()),
 					);
 					if (added > 0) notifyPlaylists();
 					return { added, batch: added > 0 ? batch.batchId : null };
 				}
-				const job = enqueue(playlistAdd, {
+				const job = enqueue(db, playlistAdd, {
 					playlistId: input.playlistId,
 					tracks: input.tracks,
 				});
@@ -365,19 +366,27 @@ export const playlists = {
 			}),
 		)
 		.output(z.object({ removed: z.number(), batch: z.string().nullable() }))
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
 				const picked = input.tracks;
 				if ("ids" in picked && picked.ids.length <= CHUNK) {
-					const playlist = getPlaylist(input.playlistId);
+					const playlist = getPlaylist(db, input.playlistId);
 					const batch = info(`Remove from ${playlist?.name ?? ""}`);
-					const removed = db().transaction((tx) =>
-						removeMembers(tx, batch, input.playlistId, picked.ids, new Date()),
+					const removed = db.transaction((tx) =>
+						removeMembers(
+							db,
+							tx,
+							batch,
+							input.playlistId,
+							picked.ids,
+							new Date(),
+						),
 					);
 					if (removed > 0) notifyPlaylists();
 					return { removed, batch: removed > 0 ? batch.batchId : null };
 				}
 				const job = enqueue(
+					db,
 					playlistRemove,
 					"ids" in picked
 						? { playlistId: input.playlistId, ids: picked.ids }
@@ -397,10 +406,11 @@ export const playlists = {
 				before: z.string().nullable().optional(),
 			}),
 		)
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			guard(() => {
-				db().transaction((tx) =>
+				db.transaction((tx) =>
 					moveMember(
+						db,
 						tx,
 						info("Reorder playlist"),
 						input.playlistId,
@@ -417,8 +427,8 @@ export const playlists = {
 	// The playlists a track is in (its record lists them).
 	forTrack: procedure({ auth: true, reads: ["playlists", "playlistTracks"] })
 		.input(z.object({ trackId: z.string() }))
-		.query(({ input }) =>
-			db()
+		.query(({ input, context: { db } }) =>
+			db
 				.select({ id: playlistsTable.id, name: playlistsTable.name })
 				.from(playlistTracks)
 				.innerJoin(

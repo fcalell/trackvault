@@ -6,7 +6,6 @@ import { ApiError } from "@slotform/api/error";
 import { z } from "@slotform/api/schema";
 import { asc } from "@slotform/db/orm";
 import { user } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 
 // The most folders one listing returns; a folder with more is filtered by the picker.
@@ -29,7 +28,7 @@ export const fs = {
 		.input(z.object({ path: z.string().optional() }))
 		.output(listing)
 		.query(({ input, context }) => {
-			const owner = db()
+			const owner = context.db
 				.select({ id: user.id })
 				.from(user)
 				.orderBy(asc(user.createdAt), asc(user.id))
@@ -37,7 +36,8 @@ export const fs = {
 				.get();
 			if (owner?.id !== context.user.id) throw new ApiError("FORBIDDEN");
 
-			const start = input.path ?? readSettings().libraryRoot ?? homedir();
+			const start =
+				input.path ?? readSettings(context.db).libraryRoot ?? homedir();
 			const path = normalize(start).replace(/(.)\/+$/, "$1");
 			if (!isAbsolute(path)) {
 				throw new ApiError("BAD_REQUEST", {

@@ -51,9 +51,9 @@ export default defineJob<AutotagPayload, AutotagResult>({
 	kind: "autotag",
 	concurrency: 1,
 	maxAttempts: 5,
-	async run({ id, payload, signal, progress }) {
-		const settings = readSettings();
-		const set = buildProviders(settings);
+	async run({ db, id, payload, signal, progress }) {
+		const settings = readSettings(db);
+		const set = buildProviders(db, settings);
 		const result: AutotagResult = {
 			tracks: 0,
 			proposals: 0,
@@ -66,15 +66,15 @@ export default defineJob<AutotagPayload, AutotagResult>({
 			progress(0, 0, reason);
 			return { ...result, skipped: reason };
 		}
-		const ids = selectedIds(payload.tracks);
+		const ids = selectedIds(db, payload.tracks);
 		const root = settings.libraryRoot;
-		const files = root ? primaryFiles(ids) : new Map();
+		const files = root ? primaryFiles(db, ids) : new Map();
 		const policy = policyOf(settings);
-		const taxonomies = loadTaxonomies();
+		const taxonomies = loadTaxonomies(db);
 		const total = ids.length;
 		progress(0, total, "Looking tracks up");
 		let handled = 0;
-		for (const row of eachTrack(ids)) {
+		for (const row of eachTrack(db, ids)) {
 			signal.throwIfAborted();
 			handled++;
 			if (!row.title && !row.artist && !set.acoustid) {
@@ -103,6 +103,7 @@ export default defineJob<AutotagPayload, AutotagResult>({
 					(result.errors[failure.provider] ?? 0) + 1;
 			result.unknownGenres += plan.unknownGenres.length;
 			result.proposals += storeProposals(
+				db,
 				id,
 				row.id,
 				labelOf(row),

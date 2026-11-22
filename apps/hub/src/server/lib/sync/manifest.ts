@@ -1,5 +1,6 @@
 import { ISSUE } from "@trackvault/core/issues";
 import type { ManifestEntry, ManifestPage } from "@trackvault/core/sync";
+import type { Db } from "../db.ts";
 import { statement } from "../raw.ts";
 import { readSettings } from "../settings.ts";
 import { MANIFEST_PAGE } from "./devices.ts";
@@ -35,12 +36,14 @@ interface Row {
 }
 
 export function manifestPage(
+	db: Db,
 	cursor: string | null,
 	wanted?: number,
 ): ManifestPage {
 	const at = parseCursor(cursor);
 	const limit = Math.max(1, Math.min(wanted ?? MANIFEST_PAGE, 5000));
 	const rows = statement(
+		db,
 		`SELECT id, version, dead FROM (
 			SELECT id, version, 0 AS dead FROM tracks WHERE (version, id) > (@v, @i)
 			UNION ALL
@@ -64,6 +67,7 @@ export function manifestPage(
 	>();
 	if (live.length > 0) {
 		const found = statement(
+			db,
 			`SELECT f.track_id AS id, f.path AS path, f.size AS size, f.file_hash AS hash,
 				t.audio_hash AS audio, t.issues AS issues
 			 FROM files f JOIN tracks t ON t.id = f.track_id
@@ -110,6 +114,6 @@ export function manifestPage(
 		hasMore,
 		upserts,
 		deletes,
-		libraryVersion: readSettings().libraryVersion,
+		libraryVersion: readSettings(db).libraryVersion,
 	};
 }

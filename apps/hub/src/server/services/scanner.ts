@@ -1,8 +1,10 @@
 import { type FSWatcher, watch } from "node:fs";
 import { sep } from "node:path";
+import type { ServiceContext } from "@slotform/node/server";
 import { defineService } from "@slotform/node/server";
 import { AUDIO_EXTENSIONS } from "@trackvault/core/tags";
 import scan, { type ScanPayload } from "../jobs/scan.ts";
+import type { Db } from "../lib/db.ts";
 import { isInboxPath } from "../lib/inbox/paths.ts";
 import { readSettings } from "../lib/settings.ts";
 import { requestInboxSoon } from "./inbox.ts";
@@ -20,27 +22,38 @@ let root: string | null = null;
 let pending = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let reconcile: ReturnType<typeof setInterval> | null = null;
-let log: (message: string) => void = () => {};
+// The running service: its log, and the `jobContext` each unit of work takes. Null
+// once stopped, so a timer that fires late does nothing.
+let service: ServiceContext | null = null;
 
 const isFullScan = (payload: ScanPayload): boolean =>
 	!payload.paths || payload.paths.length === 0;
 
 // Queues a scan of the whole library, or of `paths`. A full scan already waiting
 // or running covers any request, and is returned instead of a second job.
-export function requestScan(paths?: string[]) {
-	return enqueue(scan, paths && paths.length > 0 ? { paths } : {}, {
+export function requestScan(db: Db, paths?: string[]) {
+	return enqueue(db, scan, paths && paths.length > 0 ? { paths } : {}, {
 		reuse: (existing) =>
 			isFullScan(existing) ||
 			(paths?.every((p) => existing.paths?.includes(p)) ?? false),
 	});
 }
 
-function flushPending(): void {
+// A burst of events is one unit of work: one `jobContext()` queues its scan.
+async function flushPending(): Promise<void> {
 	timer = null;
 	const paths = [...pending];
 	pending = new Set();
-	if (paths.length === 0) return;
-	requestScan(paths.length > MAX_PATHS ? undefined : paths);
+	if (paths.length === 0 || !service) return;
+	const { log, jobContext } = service;
+	try {
+		const { db } = await jobContext();
+		requestScan(db, paths.length > MAX_PATHS ? undefined : paths);
+	} catch (error) {
+		log.error(
+			`scanner: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
 }
 
 function onEvent(filename: string | null): void {
@@ -59,7 +72,7 @@ function onEvent(filename: string | null): void {
 	if (ext !== "" && !AUDIO_EXTENSIONS.has(ext)) return;
 	pending.add(path);
 	if (timer) clearTimeout(timer);
-	timer = setTimeout(flushPending, DEBOUNCE_MS);
+	timer = setTimeout(() => void flushPending(), DEBOUNCE_MS);
 }
 
 function stopWatching(): void {
@@ -71,46 +84,55 @@ function stopWatching(): void {
 }
 
 // (Re)starts the watcher on the library root in the settings; null stops it.
-export function watchLibrary(): void {
+export function watchLibrary(db: Db): void {
 	stopWatching();
-	root = readSettings().libraryRoot;
+	root = readSettings(db).libraryRoot;
 	if (!root) return;
 	try {
 		watcher = watch(root, { recursive: true }, (_event, filename) =>
 			onEvent(filename),
 		);
 		watcher.on("error", (error) =>
-			log(`scanner: watcher stopped: ${error.message}`),
+			service?.log.info(`scanner: watcher stopped: ${error.message}`),
 		);
 	} catch (error) {
-		log(
+		service?.log.info(
 			`scanner: cannot watch ${root}: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 }
 
 // The library root changed (or was set): watch it and look at it.
-export function libraryRootChanged(): void {
-	watchLibrary();
-	if (root) requestScan();
+export function libraryRootChanged(db: Db): void {
+	watchLibrary(db);
+	if (root) requestScan(db);
 }
 
 export default defineService({
 	name: "scanner",
-	start({ log: logger }) {
-		log = (message) => logger.info(message);
-		watchLibrary();
-		reconcile = setInterval(() => {
-			if (root) requestScan();
+	async start(context) {
+		service = context;
+		const { log, jobContext } = context;
+		watchLibrary((await jobContext()).db);
+		reconcile = setInterval(async () => {
+			if (!root) return;
+			try {
+				requestScan((await jobContext()).db);
+			} catch (error) {
+				log.error(
+					`scanner: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
 		}, RECONCILE_MS);
 		return () => {
+			service = null;
 			stopWatching();
 			if (reconcile) clearInterval(reconcile);
 			reconcile = null;
 		};
 	},
 	// The first scan is a job: it waits for the runner, which has started by now.
-	ready() {
-		if (root) requestScan();
+	async ready({ jobContext }) {
+		if (root) requestScan((await jobContext()).db);
 	},
 });

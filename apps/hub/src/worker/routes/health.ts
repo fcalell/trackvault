@@ -5,7 +5,6 @@ import { binaryAvailable } from "@trackvault/core/exec";
 import { healthChecks } from "../../schema/index.ts";
 import bitrate from "../../server/jobs/bitrate.ts";
 import integrity from "../../server/jobs/integrity.ts";
-import { db } from "../../server/lib/db.ts";
 import { facetsOf } from "../../server/lib/library-query.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import { enqueue } from "../../server/services/jobs.ts";
@@ -16,9 +15,8 @@ export const health = {
 	// The issues of the library with how many tracks carry each (zero included), and
 	// what the checks that need a program can do on this hub.
 	summary: procedure({ auth: true, reads: ["tracks", "healthChecks"] }).query(
-		async () => {
-			const database = db();
-			const facets = facetsOf(database, readSettings().libraryVersion);
+		async ({ context: { db } }) => {
+			const facets = facetsOf(db, readSettings(db).libraryVersion);
 			const counts = new Map(
 				facets.issues.map((each) => [each.value, each.count]),
 			);
@@ -30,13 +28,13 @@ export const health = {
 				})),
 				checked: {
 					integrity:
-						database
+						db
 							.select({ n: count() })
 							.from(healthChecks)
 							.where(isNotNull(healthChecks.integrity))
 							.get()?.n ?? 0,
 					bitrate:
-						database
+						db
 							.select({ n: count() })
 							.from(healthChecks)
 							.where(isNotNull(healthChecks.bitrateVerdict))
@@ -52,9 +50,9 @@ export const health = {
 	run: procedure({ auth: true, writes: ["healthChecks", "tracks", "jobs"] })
 		.input(z.object({ check: z.enum(["integrity", "bitrate"]) }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
+		.mutation(({ input, context: { db } }) =>
 			input.check === "integrity"
-				? enqueue(integrity, {}, { reuse: () => true })
-				: enqueue(bitrate, {}, { reuse: () => true }),
+				? enqueue(db, integrity, {}, { reuse: () => true })
+				: enqueue(db, bitrate, {}, { reuse: () => true }),
 		),
 };

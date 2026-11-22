@@ -5,7 +5,6 @@ import { ApiError } from "@slotform/api/error";
 import { z } from "@slotform/api/schema";
 import { eq } from "@slotform/db/orm";
 import { settings as settingsTable } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import {
 	applyLowBitrateThreshold,
@@ -30,7 +29,7 @@ const asView = (row: ReturnType<typeof readSettings>) => ({
 export const settings = {
 	read: procedure({ auth: true, reads: ["settings"] })
 		.output(view)
-		.query(() => asView(readSettings())),
+		.query(({ context: { db } }) => asView(readSettings(db))),
 
 	// One setting at a time: the settings page commits by field, so each key is
 	// optional and a call carries the one that changed.
@@ -53,8 +52,8 @@ export const settings = {
 			}),
 		)
 		.output(view)
-		.mutation(({ input }) => {
-			const before = readSettings();
+		.mutation(({ input, context: { db } }) => {
+			const before = readSettings(db);
 			let root: string | undefined;
 			if (input.libraryRoot !== undefined) {
 				root = normalize(input.libraryRoot).replace(/(.)\/+$/, "$1");
@@ -75,7 +74,7 @@ export const settings = {
 					});
 				}
 			}
-			const row = db()
+			const row = db
 				.update(settingsTable)
 				.set({
 					...(root !== undefined && { libraryRoot: root }),
@@ -92,17 +91,17 @@ export const settings = {
 				.get();
 			if (!row) throw new ApiError("INTERNAL_SERVER_ERROR");
 			if (root !== undefined && root !== before.libraryRoot)
-				libraryRootChanged();
+				libraryRootChanged(db);
 			if (
 				input.lowBitrateThreshold !== undefined &&
 				input.lowBitrateThreshold !== before.lowBitrateThreshold
 			) {
 				notifyChanged(
 					[],
-					applyLowBitrateThreshold(input.lowBitrateThreshold),
+					applyLowBitrateThreshold(db, input.lowBitrateThreshold),
 					true,
 				);
 			}
-			return asView(readSettings());
+			return asView(readSettings(db));
 		}),
 };

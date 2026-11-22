@@ -13,7 +13,7 @@ import {
 	flushTagWrites,
 	openBatch,
 } from "../changes.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import { type FileMove, moveTracked } from "../file-ops.ts";
 import { acquireFs } from "../fs-lock.ts";
 import { replaceMember } from "../playlists.ts";
@@ -56,6 +56,7 @@ const replacesOf = (decision: unknown): string | null => {
 // track, takes that track's playlists, custom tags and rating before the old files go
 // to the quarantine. All of it is one batch, so one undo puts the library back.
 export async function approveItems(
+	db: Db,
 	ids: readonly string[],
 	options: {
 		batchId: string;
@@ -64,7 +65,7 @@ export async function approveItems(
 		progress?: (done: number, total: number, message: string) => void;
 	},
 ): Promise<ApproveResult> {
-	const settings = readSettings();
+	const settings = readSettings(db);
 	const root = settings.libraryRoot;
 	if (!root) throw new Error("The library folder is not set");
 	const info: BatchInfo = {
@@ -72,7 +73,7 @@ export async function approveItems(
 		origin: options.origin,
 		label: "Inbox approval",
 	};
-	openBatch(info);
+	openBatch(db, info);
 	const result: ApproveResult = {
 		approved: 0,
 		replaced: 0,
@@ -85,7 +86,7 @@ export async function approveItems(
 		const fail = (id: string, message: string): void => {
 			result.failed++;
 			if (result.errors.length < 20) result.errors.push(`${id}: ${message}`);
-			patchItem(id, { error: message });
+			patchItem(db, id, { error: message });
 		};
 		for (let i = 0; i < ids.length; i += CHUNK) {
 			options.signal?.throwIfAborted();
@@ -97,13 +98,13 @@ export async function approveItems(
 			>();
 			// 1. The files move into the library.
 			for (const id of ids.slice(i, i + CHUNK)) {
-				const row = getItem(id);
+				const row = getItem(db, id);
 				if (row?.state !== "awaiting-approval") {
 					handled++;
 					continue;
 				}
 				try {
-					const target = await targetFor(row, { root, settings });
+					const target = await targetFor(db, row, { root, settings });
 					await moveFile(root, row.path, target);
 					const absolute = safeJoin(root, target);
 					const info = await stat(absolute);
@@ -133,6 +134,7 @@ export async function approveItems(
 			const existed = new Set(
 				(
 					statement(
+						db,
 						`SELECT audio_hash AS h FROM tracks WHERE audio_hash IN (SELECT value FROM json_each(@h))`,
 					).all({
 						h: JSON.stringify(
@@ -144,6 +146,7 @@ export async function approveItems(
 				).map((r) => r.h),
 			);
 			const applied = applyOutcomes(
+				db,
 				outcomes,
 				found,
 				new Map(),
@@ -151,7 +154,8 @@ export async function approveItems(
 				options.batchId,
 			);
 			notifyChanged(applied.ids, applied.version);
-			if (applied.stats.added > 0) enqueue(peaks, {}, { reuse: () => true });
+			if (applied.stats.added > 0)
+				enqueue(db, peaks, {}, { reuse: () => true });
 
 			// 3. Their tags, then the replaced tracks.
 			const patches: Array<{ id: string; patch: TagValues }> = [];
@@ -162,7 +166,7 @@ export async function approveItems(
 				const hash =
 					outcome && "analysis" in outcome ? outcome.analysis.audioHash : null;
 				const track = hash
-					? (statement("SELECT id FROM tracks WHERE audio_hash = @h").get({
+					? (statement(db, "SELECT id FROM tracks WHERE audio_hash = @h").get({
 							h: hash,
 						}) as { id: string } | undefined)
 					: undefined;
@@ -171,7 +175,7 @@ export async function approveItems(
 					continue;
 				}
 				tracksOf.set(each.id, track.id);
-				const row = getItem(each.id);
+				const row = getItem(db, each.id);
 				if (!row) continue;
 				const isNew = !existed.has(hash as string);
 				const wanted: TagValues = {};
@@ -180,13 +184,13 @@ export async function approveItems(
 						if (TAG_SET.has(key))
 							(wanted as Record<string, unknown>)[key] = value;
 				if (each.replaces && each.replaces !== track.id) {
-					const old = db()
+					const old = db
 						.select()
 						.from(tracks)
 						.where(eq(tracks.id, each.replaces))
 						.get();
 					if (old) {
-						const mine = db()
+						const mine = db
 							.select()
 							.from(tracks)
 							.where(eq(tracks.id, track.id))
@@ -195,7 +199,7 @@ export async function approveItems(
 							wanted.rating = old.rating;
 						if (mine && !mine.comment && old.comment)
 							wanted.comment = old.comment;
-						for (const file of db()
+						for (const file of db
 							.select()
 							.from(files)
 							.where(eq(files.trackId, old.id))
@@ -227,11 +231,11 @@ export async function approveItems(
 			if (swaps.length > 0) {
 				let version = 0;
 				const touched: string[] = [];
-				db().transaction((tx) => {
-					version = bumpVersion(tx);
+				db.transaction((tx) => {
+					version = bumpVersion(db, tx);
 					const now = new Date();
 					for (const swap of swaps) {
-						replaceMember(tx, info, swap.oldId, swap.newId, now);
+						replaceMember(db, tx, info, swap.oldId, swap.newId, now);
 						const tagIds = tx
 							.select({ tagId: trackTags.tagId })
 							.from(trackTags)
@@ -239,7 +243,7 @@ export async function approveItems(
 							.all()
 							.map((r) => r.tagId);
 						if (tagIds.length > 0)
-							applyTagSets(tx, [swap.newId], tagIds, [], info, now);
+							applyTagSets(db, tx, [swap.newId], tagIds, [], info, now);
 						touched.push(swap.newId);
 					}
 				});
@@ -247,12 +251,14 @@ export async function approveItems(
 			}
 			if (patches.length > 0)
 				applyPatches(
+					db,
 					patches,
 					info,
 					options.signal ? { signal: options.signal } : {},
 				);
 			if (moves.length > 0) {
 				const moved = await moveTracked(
+					db,
 					root,
 					moves,
 					info,
@@ -267,12 +273,11 @@ export async function approveItems(
 			for (const each of landed) {
 				const trackId = tracksOf.get(each.id);
 				if (!trackId) continue;
-				const row = getItem(each.id);
-				patchItem(each.id, { state: "approved", trackId, error: null });
+				const row = getItem(db, each.id);
+				patchItem(db, each.id, { state: "approved", trackId, error: null });
 				result.approved++;
 				if (row?.wantId)
-					db()
-						.update(wishlist)
+					db.update(wishlist)
 						.set({ status: "in-library", updatedAt: new Date() })
 						.where(eq(wishlist.id, row.wantId))
 						.run();
@@ -285,7 +290,7 @@ export async function approveItems(
 			options.progress?.(handled, ids.length, "Filing tracks");
 		}
 		if (result.approved > 0)
-			await flushTagWrites(options.batchId, {
+			await flushTagWrites(db, options.batchId, {
 				...(options.signal ? { signal: options.signal } : {}),
 				...(options.progress ? { progress: options.progress } : {}),
 			});
@@ -297,17 +302,18 @@ export async function approveItems(
 
 // Rejects items: their files wait in `.quarantine/_inbox/` for the quarantine's days.
 export async function rejectItems(
+	db: Db,
 	ids: readonly string[],
 	batchId: string,
 	signal?: AbortSignal,
 ): Promise<number> {
-	const root = readSettings().libraryRoot;
+	const root = readSettings(db).libraryRoot;
 	if (!root) throw new Error("The library folder is not set");
 	let rejected = 0;
 	const gone: string[] = [];
 	for (const id of ids) {
 		signal?.throwIfAborted();
-		const row = getItem(id);
+		const row = getItem(db, id);
 		if (!row || row.state === "approved" || row.state === "rejected") continue;
 		try {
 			const name = row.path.slice(row.path.lastIndexOf("/") + 1);
@@ -322,16 +328,15 @@ export async function rejectItems(
 				if (error.code !== "ENOENT") throw error;
 			});
 			gone.push(row.path);
-			patchItem(id, { state: "rejected", error: null });
+			patchItem(db, id, { state: "rejected", error: null });
 			rejected++;
 			if (row.wantId)
-				db()
-					.update(wishlist)
+				db.update(wishlist)
 					.set({ status: "wanted", updatedAt: new Date() })
 					.where(eq(wishlist.id, row.wantId))
 					.run();
 		} catch (error) {
-			patchItem(id, {
+			patchItem(db, id, {
 				error: error instanceof Error ? error.message : String(error),
 			});
 		}

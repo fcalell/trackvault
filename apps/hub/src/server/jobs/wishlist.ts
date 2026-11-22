@@ -6,7 +6,6 @@ import {
 	type RetryState,
 } from "@trackvault/core/wishlist";
 import { wishlist } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { resultsByIds, startDownload } from "../lib/downloads.ts";
 import { defineJob } from "../lib/job.ts";
 import { hubLibraryIndex } from "../lib/library-index.ts";
@@ -42,16 +41,16 @@ export const searchIdOf = (wantId: number): string => `want-${wantId}`;
 export default defineJob<WishlistPayload, WishlistResult>({
 	kind: "wishlist",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const client = slskdClient();
-		const settings = readSettings();
+	async run({ db, payload, signal, progress }) {
+		const client = slskdClient(db);
+		const settings = readSettings(db);
 		const wants: WantRow[] = payload.wantIds
-			? db()
+			? db
 					.select()
 					.from(wishlist)
 					.where(inArray(wishlist.id, payload.wantIds))
 					.all()
-			: dueWants(PER_RUN);
+			: dueWants(db, PER_RUN);
 		const result: WishlistResult = {
 			searched: 0,
 			found: 0,
@@ -67,10 +66,10 @@ export default defineJob<WishlistPayload, WishlistResult>({
 			if (!want.betterThanTrackId) {
 				const have = await alreadyInLibrary(
 					{ artist: want.artist, title: want.title, mix: want.mix },
-					hubLibraryIndex,
+					hubLibraryIndex(db),
 				);
 				if (have.status === "have") {
-					setStatus(want.id, "in-library");
+					setStatus(db, want.id, "in-library");
 					result.inLibrary++;
 					continue;
 				}
@@ -83,7 +82,7 @@ export default defineJob<WishlistPayload, WishlistResult>({
 			const now = Date.now();
 			const plan = nextSearch(state, queries.length, now);
 			if (!plan.due && !payload.wantIds) {
-				setStatus(want.id, "gave-up");
+				setStatus(db, want.id, "gave-up");
 				result.gaveUp++;
 				continue;
 			}
@@ -91,11 +90,12 @@ export default defineJob<WishlistPayload, WishlistResult>({
 				? plan.variantIndex
 				: want.attempts % queries.length;
 			const query = queries[variant] ?? `${want.artist} ${want.title}`;
-			setStatus(want.id, "searching");
+			setStatus(db, want.id, "searching");
 			progress(index, wants.length, `Searching: ${query}`);
 			let summary: Awaited<ReturnType<typeof searchAndStore>>;
 			try {
 				summary = await searchAndStore(
+					db,
 					client,
 					searchIdOf(want.id),
 					query,
@@ -109,7 +109,7 @@ export default defineJob<WishlistPayload, WishlistResult>({
 				);
 			} catch (error) {
 				// slskd unreachable or busy: the want keeps its place and waits an hour.
-				setStatus(want.id, "wanted", {
+				setStatus(db, want.id, "wanted", {
 					nextSearchAt: new Date(now + 3600_000),
 					note: error instanceof Error ? error.message : String(error),
 				});
@@ -129,11 +129,10 @@ export default defineJob<WishlistPayload, WishlistResult>({
 					settings.wishlistAutoDownload &&
 					best.score >= settings.wishlistMinScore
 				) {
-					const [candidate] = resultsByIds([best.id]);
+					const [candidate] = resultsByIds(db, [best.id]);
 					if (candidate) {
-						await startDownload(client, candidate, want.id);
-						db()
-							.update(wishlist)
+						await startDownload(db, client, candidate, want.id);
+						db.update(wishlist)
 							.set(extra)
 							.where(eq(wishlist.id, want.id))
 							.run();
@@ -141,7 +140,7 @@ export default defineJob<WishlistPayload, WishlistResult>({
 						continue;
 					}
 				}
-				setStatus(want.id, "found", { ...extra, nextSearchAt: null });
+				setStatus(db, want.id, "found", { ...extra, nextSearchAt: null });
 				result.found++;
 				continue;
 			}
@@ -151,10 +150,10 @@ export default defineJob<WishlistPayload, WishlistResult>({
 				now,
 			);
 			if (!following.due) {
-				setStatus(want.id, "gave-up", extra);
+				setStatus(db, want.id, "gave-up", extra);
 				result.gaveUp++;
 			} else
-				setStatus(want.id, "wanted", {
+				setStatus(db, want.id, "wanted", {
 					...extra,
 					nextSearchAt: new Date(following.at),
 				});

@@ -21,7 +21,7 @@ import {
 	offsiteTotals,
 } from "../../server/lib/backup/offsite.ts";
 import { nextDue } from "../../server/lib/backup/schedule.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import { enqueue, toView } from "../../server/services/jobs.ts";
 import { COMPRESSIONS } from "../../shared/backups.ts";
@@ -62,11 +62,11 @@ const settingsView = z.object({
 	configured: z.boolean(),
 });
 
-function settingsOf(s: Row) {
+function settingsOf(env: unknown, s: Row) {
 	return {
 		backupEnabled: s.backupEnabled,
 		backupDir: s.backupDir,
-		backupDirEffective: backupDirOf(s),
+		backupDirEffective: backupDirOf(env, s),
 		backupHour: s.backupHour,
 		backupKeepDaily: s.backupKeepDaily,
 		backupKeepWeekly: s.backupKeepWeekly,
@@ -130,21 +130,21 @@ const remoteView = z.object({
 	),
 });
 
-const latest = (kind: string) => {
-	const row = db()
+const latest = (db: Db, kind: string) => {
+	const row = db
 		.select()
 		.from(jobsTable)
 		.where(eq(jobsTable.kind, kind))
 		.orderBy(desc(jobsTable.createdAt))
 		.limit(1)
 		.get();
-	return row ? toView(row) : null;
+	return row ? toView(db, row) : null;
 };
 
 export const backups = {
 	settings: procedure({ auth: true, reads: ["settings"] })
 		.output(settingsView)
-		.query(() => settingsOf(readSettings())),
+		.query(({ context: { db, env } }) => settingsOf(env, readSettings(db))),
 
 	updateSettings: procedure({ auth: true, writes: ["settings"] })
 		.input(
@@ -179,8 +179,8 @@ export const backups = {
 			}),
 		)
 		.output(settingsView)
-		.mutation(({ input }) => {
-			const before = readSettings();
+		.mutation(({ input, context: { db, env } }) => {
+			const before = readSettings(db);
 			let dir: string | null | undefined;
 			if (input.backupDir !== undefined) {
 				if (input.backupDir === "") dir = null;
@@ -206,8 +206,7 @@ export const backups = {
 			// An encryption key is made the first time encryption is switched on.
 			const key =
 				input.offsiteEncrypt && !before.offsiteKey ? newKey() : undefined;
-			db()
-				.update(settingsTable)
+			db.update(settingsTable)
 				.set({
 					...(input.backupEnabled !== undefined && {
 						backupEnabled: input.backupEnabled,
@@ -274,13 +273,13 @@ export const backups = {
 				})
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return settingsOf(readSettings());
+			return settingsOf(env, readSettings(db));
 		}),
 
 	// The key that opens encrypted offsite files, to be kept somewhere other than the hub.
 	revealKey: procedure({ auth: true })
 		.output(z.object({ key: z.string().nullable() }))
-		.mutation(() => ({ key: readSettings().offsiteKey })),
+		.mutation(({ context: { db } }) => ({ key: readSettings(db).offsiteKey })),
 
 	// Sets the key to one the owner already has (a rebuilt hub reading old files).
 	setKey: procedure({ auth: true, writes: ["settings"] })
@@ -293,21 +292,20 @@ export const backups = {
 			}),
 		)
 		.output(settingsView)
-		.mutation(({ input }) => {
-			readSettings();
-			db()
-				.update(settingsTable)
+		.mutation(({ input, context: { db, env } }) => {
+			readSettings(db);
+			db.update(settingsTable)
 				.set({ offsiteKey: input.key.toLowerCase(), updatedAt: new Date() })
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return settingsOf(readSettings());
+			return settingsOf(env, readSettings(db));
 		}),
 
 	// The local backups, newest first.
 	list: procedure({ auth: true, reads: ["settings"] })
 		.output(z.array(localView))
-		.query(() =>
-			listLocal(backupDirOf(readSettings())).map((item) => {
+		.query(({ context: { db, env } }) =>
+			listLocal(backupDirOf(env, readSettings(db))).map((item) => {
 				const meta = item.meta;
 				return {
 					name: item.name,
@@ -339,8 +337,8 @@ export const backups = {
 	// The database backups in the bucket (a request to the storage).
 	remote: procedure({ auth: true, reads: ["settings"] })
 		.output(remoteView)
-		.query(async () => {
-			const s = readSettings();
+		.query(async ({ context: { db } }) => {
+			const s = readSettings(db);
 			if (!offsiteConfigured(s))
 				return { configured: false, error: null, items: [] };
 			try {
@@ -385,15 +383,15 @@ export const backups = {
 				}),
 			}),
 		)
-		.query(() => {
-			const s = readSettings();
-			const dir = backupDirOf(s);
+		.query(({ context: { db, env } }) => {
+			const s = readSettings(db);
+			const dir = backupDirOf(env, s);
 			let free: number | null = null;
 			try {
 				const stat = statfsSync(dir);
 				free = stat.bavail * stat.bsize;
 			} catch {}
-			const totals = offsiteTotals();
+			const totals = offsiteTotals(db);
 			return {
 				enabled: s.backupEnabled,
 				dir,
@@ -401,9 +399,9 @@ export const backups = {
 				nextAt: s.backupEnabled ? nextDue(new Date(), s.backupHour) : null,
 				lastGood:
 					listLocal(dir).find((item) => item.meta?.verified)?.at ?? null,
-				lastBackup: latest("backup"),
-				lastVerify: latest("backup-verify"),
-				lastOffsite: latest("offsite"),
+				lastBackup: latest(db, "backup"),
+				lastVerify: latest(db, "backup-verify"),
+				lastOffsite: latest(db, "offsite"),
 				offsite: {
 					enabled: s.offsiteEnabled,
 					configured: offsiteConfigured(s),
@@ -415,19 +413,21 @@ export const backups = {
 
 	backupNow: procedure({ auth: true, writes: ["jobs"] })
 		.output(jobViewSchema)
-		.mutation(() =>
-			enqueue(backupJob, { kind: "manual" }, { reuse: () => true }),
+		.mutation(({ context: { db } }) =>
+			enqueue(db, backupJob, { kind: "manual" }, { reuse: () => true }),
 		),
 
 	verify: procedure({ auth: true, writes: ["jobs"] })
 		.input(z.object({ name: z.string() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(backupVerify, { name: input.name })),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, backupVerify, { name: input.name }),
+		),
 
 	remove: procedure({ auth: true })
 		.input(z.object({ name: z.string() }))
-		.mutation(({ input }) => {
-			const found = listLocal(backupDirOf(readSettings())).find(
+		.mutation(({ input, context: { db, env } }) => {
+			const found = listLocal(backupDirOf(env, readSettings(db))).find(
 				(item) => item.name === input.name,
 			);
 			if (!found) throw new ApiError("NOT_FOUND");
@@ -442,13 +442,14 @@ export const backups = {
 				.default({ library: false }),
 		)
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const s = readSettings();
+		.mutation(({ input, context: { db } }) => {
+			const s = readSettings(db);
 			if (!offsiteConfigured(s))
 				throw new ApiError("BAD_REQUEST", {
 					message: "Set up offsite storage first: the bucket and both keys",
 				});
 			return enqueue(
+				db,
 				offsiteJob,
 				{
 					database: s.offsiteDatabases,
@@ -461,9 +462,9 @@ export const backups = {
 	// Writes, reads and deletes a small object to prove the settings work.
 	test: procedure({ auth: true })
 		.output(z.object({ message: z.string() }))
-		.mutation(async () => {
+		.mutation(async ({ context: { db } }) => {
 			try {
-				const remote = connect(readSettings());
+				const remote = connect(readSettings(db));
 				const { ms } = await remote.client.test();
 				return {
 					message: `Connected to ${remote.client.config.bucket} (${ms} ms)`,

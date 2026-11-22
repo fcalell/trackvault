@@ -2,7 +2,10 @@
 // `defineJob`; the runner finds it by scanning that directory, and callers enqueue
 // it by importing the definition, which types the payload.
 
-export interface JobContext<P> {
+import type { JobContext as AppJobContext } from "virtual:slotform-procedure";
+
+// `db` and `env` are those of the one `jobContext()` the runner took for this run.
+export interface JobContext<P> extends Pick<AppJobContext, "db" | "env"> {
 	readonly id: string;
 	readonly payload: P;
 	// Aborted when the job is cancelled or the server stops.

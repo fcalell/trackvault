@@ -10,7 +10,7 @@ import {
 import { joinFeatures } from "@trackvault/core/rules";
 import type { TrackTags } from "@trackvault/core/tags";
 import { files, inboxItems, tracks } from "../../../schema/index.ts";
-import { db } from "../db.ts";
+import type { Db } from "../db.ts";
 import type { TagValues } from "../track-fields.ts";
 
 export type ItemRow = typeof inboxItems.$inferSelect;
@@ -66,9 +66,9 @@ export interface NewItem {
 }
 
 // Registers a file as an item; a path already registered is left as it is.
-export function registerItem(input: NewItem): ItemRow | undefined {
+export function registerItem(db: Db, input: NewItem): ItemRow | undefined {
 	const now = new Date();
-	return db()
+	return db
 		.insert(inboxItems)
 		.values({
 			id: randomUUID(),
@@ -90,13 +90,12 @@ export function registerItem(input: NewItem): ItemRow | undefined {
 		.get();
 }
 
-export function getItem(id: string): ItemRow | undefined {
-	return db().select().from(inboxItems).where(eq(inboxItems.id, id)).get();
+export function getItem(db: Db, id: string): ItemRow | undefined {
+	return db.select().from(inboxItems).where(eq(inboxItems.id, id)).get();
 }
 
-export function patchItem(id: string, patch: Partial<ItemRow>): void {
-	db()
-		.update(inboxItems)
+export function patchItem(db: Db, id: string, patch: Partial<ItemRow>): void {
+	db.update(inboxItems)
 		.set({ ...patch, updatedAt: new Date() })
 		.where(eq(inboxItems.id, id))
 		.run();
@@ -143,12 +142,11 @@ export function itemName(row: Pick<ItemRow, "tags" | "proposed" | "path">): {
 }
 
 // The library tracks an item matched, with what the owner compares a copy by.
-export function libraryCopies(matches: readonly MatchView[]) {
+export function libraryCopies(db: Db, matches: readonly MatchView[]) {
 	if (matches.length === 0) return [];
 	const ids = matches.map((match) => match.trackId);
-	const database = db();
 	const found = new Map(
-		database
+		db
 			.select({
 				id: tracks.id,
 				artist: tracks.artist,
@@ -167,7 +165,7 @@ export function libraryCopies(matches: readonly MatchView[]) {
 			.map((track) => [track.id, track]),
 	);
 	const paths = new Map<string, string>();
-	for (const file of database
+	for (const file of db
 		.select({ trackId: files.trackId, path: files.path })
 		.from(files)
 		.where(and(inArray(files.trackId, ids), eq(files.state, "ok")))

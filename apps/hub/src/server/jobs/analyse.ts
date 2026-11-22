@@ -4,7 +4,6 @@ import { safeJoin } from "@trackvault/core/paths";
 import { windowSecOf } from "../../shared/intelligence.ts";
 import { niceFfmpeg } from "../lib/analysis.ts";
 import { applyPatches, flushTagWrites, openBatch } from "../lib/changes.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { hasFfmpeg } from "../lib/peaks.ts";
 import { statement } from "../lib/raw.ts";
@@ -46,8 +45,8 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 	kind: "analyse",
 	concurrency: 1,
 	maxAttempts: 10,
-	async run({ id, payload, signal, progress }) {
-		const settings = readSettings();
+	async run({ db, env, id, payload, signal, progress }) {
+		const settings = readSettings(db);
 		const root = settings.libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		if (!hasFfmpeg()) {
@@ -55,7 +54,7 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 			progress(0, 0, skipped);
 			return { analysed: 0, filled: 0, failed: 0, skipped };
 		}
-		const ffmpegPath = await niceFfmpeg();
+		const ffmpegPath = await niceFfmpeg(env);
 		const wanted = settings.analyseFillConfidence / 100;
 		const windowSec = windowSecOf(settings.analyseWindow);
 		const info = {
@@ -63,18 +62,19 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 			origin: "analysis" as const,
 			label: "Analysis",
 		};
-		openBatch(info);
+		openBatch(db, info);
 		const ids = payload.tracks
-			? selectedIds(payload.tracks)
+			? selectedIds(db, payload.tracks)
 			: (
 					statement(
+						db,
 						`SELECT t.id FROM tracks t
 						 WHERE (t.issues & ${ISSUE.quarantined}) = 0 AND (t.issues & ${ISSUE.missingFile | ISSUE.undecodable}) = 0
 						 AND ${payload.force ? "1" : "(t.bpm IS NULL OR t.key IS NULL OR t.energy IS NULL OR t.loudness IS NULL) AND NOT EXISTS (SELECT 1 FROM analysis_results a WHERE a.track_id = t.id)"}
 						 ORDER BY t.seq`,
 					).all() as Array<{ id: string }>
 				).map((row) => row.id);
-		const files = primaryFiles(ids);
+		const files = primaryFiles(db, ids);
 		const result: AnalyseResult = { analysed: 0, filled: 0, failed: 0 };
 		const total = ids.length;
 		progress(0, total, "Analysing");
@@ -86,9 +86,10 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 				const group = loudness;
 				loudness = [];
 				let version = 0;
-				db().transaction((tx) => {
-					version = bumpVersion(tx);
+				db.transaction((tx) => {
+					version = bumpVersion(db, tx);
 					const update = statement(
+						db,
 						"UPDATE tracks SET loudness = @l, version = @v, updated_at = @now WHERE id = @id",
 					);
 					for (const item of group)
@@ -107,13 +108,13 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 			if (patches.length > 0) {
 				const group = patches;
 				patches = [];
-				const applied = applyPatches(group, info);
+				const applied = applyPatches(db, group, info);
 				result.filled += applied.fields;
 			}
 		};
 
 		let handled = 0;
-		for (const row of eachTrack(ids)) {
+		for (const row of eachTrack(db, ids)) {
 			signal.throwIfAborted();
 			handled++;
 			const file = files.get(row.id);
@@ -144,6 +145,7 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 			const bpm =
 				found.bpm.value === null ? null : Math.round(found.bpm.value * 10) / 10;
 			statement(
+				db,
 				`INSERT INTO analysis_results (track_id, bpm, bpm_confidence, key, key_confidence, energy, energy_confidence,
 					lufs, loudness_range, true_peak_db, note, file_hash, analysed_at)
 				 VALUES (@t, @bpm, @bpmc, @key, @keyc, @energy, @energyc, @lufs, @lra, @peak, @note, @hash, @at)
@@ -182,6 +184,7 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 
 			// Tags: empty ones only, above the confidence, never on Rekordbox's tracks.
 			const rekordbox = statement(
+				db,
 				"SELECT 1 AS x FROM track_analysis WHERE track_id = @t LIMIT 1",
 			).get({ t: row.id });
 			if (!rekordbox) {
@@ -206,7 +209,7 @@ export default defineJob<AnalysePayload, AnalyseResult>({
 			progress(handled, total, "Analysing");
 		}
 		flush();
-		const written = await flushTagWrites(id, {
+		const written = await flushTagWrites(db, id, {
 			signal,
 			progress: (done, of, message) => progress(done, of, message),
 		}).catch(() => null);

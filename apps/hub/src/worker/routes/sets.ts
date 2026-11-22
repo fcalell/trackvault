@@ -4,7 +4,7 @@ import { ApiError } from "@slotform/api/error";
 import { selector, z } from "@slotform/api/schema";
 import { sql } from "@slotform/db/orm";
 import { tracks } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { libraryWhere } from "../../server/lib/library-query.ts";
 import {
 	playlistSource,
@@ -73,8 +73,8 @@ const options = z.object({
 	direction: z.enum(["up", "flat", "down"]).default("flat"),
 });
 
-const add = (ids: readonly string[]): number => {
-	const have = readDraft();
+const add = (db: Db, ids: readonly string[]): number => {
+	const have = readDraft(db);
 	const known = new Set(have);
 	const next = [...have];
 	for (const id of ids) if (!known.has(id)) next.push(id);
@@ -82,7 +82,7 @@ const add = (ids: readonly string[]): number => {
 		throw new ApiError("BAD_REQUEST", {
 			message: `A set holds at most ${SET_LIMIT} tracks`,
 		});
-	writeDraft(next);
+	writeDraft(db, next);
 	return next.length - have.length;
 };
 
@@ -114,8 +114,8 @@ export const sets = {
 				),
 			}),
 		)
-		.query(({ input }) => {
-			const list = mixTracks(readDraft());
+		.query(({ input, context: { db } }) => {
+			const list = mixTracks(db, readDraft(db));
 			const flow = flowOf(list, {
 				pitchRangePercent: input.pitch,
 				energyDirection: input.direction,
@@ -155,13 +155,14 @@ export const sets = {
 				}),
 			),
 		)
-		.query(({ input }) => {
-			const draft = readDraft();
+		.query(({ input, context: { db } }) => {
+			const draft = readDraft(db);
 			const fromId = input.from ?? draft[draft.length - 1];
 			if (!fromId) return [];
-			const [current] = mixTracks([fromId]);
+			const [current] = mixTracks(db, [fromId]);
 			if (!current) return [];
 			return suggestAfter(
+				db,
 				current,
 				draft.includes(fromId) ? draft : [...draft, fromId],
 				{
@@ -182,9 +183,9 @@ export const sets = {
 	find: procedure({ auth: true, reads: ["tracks"] })
 		.input(z.object({ q: z.string().trim().default("") }))
 		.output(z.array(trackView))
-		.query(({ input }) => {
+		.query(({ input, context: { db } }) => {
 			if (input.q.length < 2) return [];
-			return db()
+			return db
 				.select({
 					id: tracks.id,
 					title: tracks.title,
@@ -205,23 +206,28 @@ export const sets = {
 	append: procedure({ auth: true, writes: ["setDrafts"] })
 		.input(z.object({ trackIds: z.array(z.string()).min(1).max(SET_LIMIT) }))
 		.output(z.object({ added: z.number() }))
-		.mutation(({ input }) => ({ added: add(input.trackIds) })),
+		.mutation(({ input, context: { db } }) => ({
+			added: add(db, input.trackIds),
+		})),
 
 	// A selection of the library, or a playlist's tracks in its order, goes on the set.
 	appendSelection: procedure({ auth: true, writes: ["setDrafts"] })
 		.input(z.object({ tracks: selector(playlistSource) }))
 		.output(z.object({ added: z.number() }))
-		.mutation(({ input }) => ({ added: add(selectionIds(input.tracks)) })),
+		.mutation(({ input, context: { db } }) => ({
+			added: add(db, selectionIds(db, input.tracks)),
+		})),
 
 	// Starts from a playlist: replaces the set with its tracks.
 	fromPlaylist: procedure({ auth: true, writes: ["setDrafts"] })
 		.input(z.object({ playlistId: z.string() }))
 		.output(z.object({ added: z.number() }))
-		.mutation(({ input }) => {
-			writeDraft([]);
+		.mutation(({ input, context: { db } }) => {
+			writeDraft(db, []);
 			return {
 				added: add(
-					selectionIds({
+					db,
+					selectionIds(db, {
 						query: { playlistId: input.playlistId },
 						except: [],
 					}),
@@ -231,22 +237,27 @@ export const sets = {
 
 	remove: procedure({ auth: true, writes: ["setDrafts"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(({ input }) => {
-			writeDraft(readDraft().filter((id) => id !== input.id));
+		.mutation(({ input, context: { db } }) => {
+			writeDraft(
+				db,
+				readDraft(db).filter((id) => id !== input.id),
+			);
 		}),
 
 	// Moves a track to a place (0 is first).
 	move: procedure({ auth: true, writes: ["setDrafts"] })
 		.input(z.object({ id: z.string(), index: z.number().int().min(0) }))
-		.mutation(({ input }) => {
-			const rest = readDraft().filter((id) => id !== input.id);
+		.mutation(({ input, context: { db } }) => {
+			const rest = readDraft(db).filter((id) => id !== input.id);
 			rest.splice(Math.min(input.index, rest.length), 0, input.id);
-			writeDraft(rest);
+			writeDraft(db, rest);
 		}),
 
-	clear: procedure({ auth: true, writes: ["setDrafts"] }).mutation(() => {
-		writeDraft([]);
-	}),
+	clear: procedure({ auth: true, writes: ["setDrafts"] }).mutation(
+		({ context: { db } }) => {
+			writeDraft(db, []);
+		},
+	),
 
 	// Saves the set as a manual playlist, in its order.
 	save: procedure({
@@ -255,8 +266,8 @@ export const sets = {
 	})
 		.input(z.object({ name: z.string().trim().min(1, "Enter a name").max(80) }))
 		.output(z.object({ id: z.string() }))
-		.mutation(({ input }) => {
-			const ids = readDraft();
+		.mutation(({ input, context: { db } }) => {
+			const ids = readDraft(db);
 			if (ids.length === 0)
 				throw new ApiError("BAD_REQUEST", { message: "The set is empty" });
 			const info = {
@@ -264,15 +275,16 @@ export const sets = {
 				origin: "ui" as const,
 				label: `Save set ${input.name}`,
 			};
-			const row = db().transaction((tx) => {
+			const row = db.transaction((tx) => {
 				const now = new Date();
 				const node = createNode(
+					db,
 					tx,
 					info,
 					{ parentId: null, kind: "manual", name: input.name },
 					now,
 				);
-				addMembers(tx, info, node.id, ids, now);
+				addMembers(db, tx, info, node.id, ids, now);
 				return node;
 			});
 			notifyPlaylists();

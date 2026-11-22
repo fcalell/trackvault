@@ -24,17 +24,18 @@ export default defineJob<BackupPayload, BackupResult>({
 	kind: "backup",
 	concurrency: 1,
 	maxAttempts: 2,
-	async run({ payload, signal, progress }) {
-		const settings = readSettings();
-		const meta = await makeBackup(settings, {
+	async run({ db, env, payload, signal, progress }) {
+		const settings = readSettings(db);
+		const meta = await makeBackup(db, env, settings, {
 			kind: payload.kind,
 			signal,
 			progress,
 		});
-		const pruned = pruneLocal(settings);
+		const pruned = pruneLocal(env, settings);
 		progress(1, 1, `Backed up ${Math.round(meta.size / 1e6)} MB`);
 		if (settings.offsiteEnabled && offsiteConfigured(settings)) {
 			enqueue(
+				db,
 				offsite,
 				{
 					database: settings.offsiteDatabases,

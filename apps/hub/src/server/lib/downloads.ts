@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "@slotform/db/orm";
 import type { SlskdClient } from "@trackvault/core/slskd";
 import { downloads, searchResults, wishlist } from "../../schema/index.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { announceTransfer } from "./transfers.ts";
 
 export type ResultRow = typeof searchResults.$inferSelect;
@@ -10,6 +10,7 @@ export type ResultRow = typeof searchResults.$inferSelect;
 // Asks a peer for a candidate through slskd and records the transfer. The same
 // file asked twice is one download (a failed or cancelled one starts over).
 export async function startDownload(
+	db: Db,
 	client: SlskdClient,
 	candidate: Pick<
 		ResultRow,
@@ -26,9 +27,8 @@ export async function startDownload(
 	>,
 	wantId: number | null,
 ): Promise<string> {
-	const database = db();
 	const now = new Date();
-	const existing = database
+	const existing = db
 		.select()
 		.from(downloads)
 		.where(
@@ -48,8 +48,7 @@ export async function startDownload(
 	) {
 		id = existing.id;
 	} else if (existing) {
-		database
-			.update(downloads)
+		db.update(downloads)
 			.set({
 				state: "requested",
 				rawState: null,
@@ -66,8 +65,7 @@ export async function startDownload(
 			.where(eq(downloads.id, existing.id))
 			.run();
 	} else {
-		database
-			.insert(downloads)
+		db.insert(downloads)
 			.values({
 				id,
 				username: candidate.username,
@@ -91,8 +89,7 @@ export async function startDownload(
 			{ filename: candidate.filename, size: candidate.size },
 		]);
 	} catch (error) {
-		database
-			.update(downloads)
+		db.update(downloads)
 			.set({
 				state: "failed",
 				error: error instanceof Error ? error.message : String(error),
@@ -100,21 +97,20 @@ export async function startDownload(
 			})
 			.where(eq(downloads.id, id))
 			.run();
-		announceTransfer(id);
+		announceTransfer(db, id);
 		throw error;
 	}
 	if (wantId !== null)
-		database
-			.update(wishlist)
+		db.update(wishlist)
 			.set({ status: "downloading", updatedAt: new Date() })
 			.where(eq(wishlist.id, wantId))
 			.run();
-	announceTransfer(id);
+	announceTransfer(db, id);
 	return id;
 }
 
-export function resultsByIds(ids: readonly number[]): ResultRow[] {
-	return db()
+export function resultsByIds(db: Db, ids: readonly number[]): ResultRow[] {
+	return db
 		.select()
 		.from(searchResults)
 		.where(inArray(searchResults.id, [...ids]))

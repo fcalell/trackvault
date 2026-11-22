@@ -3,6 +3,7 @@ import {
 	type SlskdClient,
 	SlskdError,
 } from "@trackvault/core/slskd";
+import type { Db } from "./db.ts";
 import { readSettings } from "./settings.ts";
 
 export class NotConfigured extends Error {
@@ -14,17 +15,20 @@ export class NotConfigured extends Error {
 	}
 }
 
-export function slskdConfigured(): boolean {
-	const s = readSettings();
+export function slskdConfigured(db: Db): boolean {
+	const s = readSettings(db);
 	return Boolean(s.slskdUrl && s.slskdApiKey);
 }
 
 // A client for the slskd the settings name; throws `NotConfigured` when they name none.
-export function slskdClient(overrides?: {
-	url: string;
-	apiKey: string;
-}): SlskdClient {
-	const s = readSettings();
+export function slskdClient(
+	db: Db,
+	overrides?: {
+		url: string;
+		apiKey: string;
+	},
+): SlskdClient {
+	const s = readSettings(db);
 	const baseUrl = overrides?.url ?? s.slskdUrl;
 	const apiKey = overrides?.apiKey ?? s.slskdApiKey;
 	if (!baseUrl || !apiKey) throw new NotConfigured();
@@ -36,9 +40,10 @@ export function slskdClient(overrides?: {
 let discovered: { key: string; dir: string | null } | null = null;
 
 export async function downloadsDir(
+	db: Db,
 	client: SlskdClient,
 ): Promise<string | null> {
-	const s = readSettings();
+	const s = readSettings(db);
 	if (s.slskdDownloadsDir) return s.slskdDownloadsDir;
 	const key = `${s.slskdUrl}`;
 	if (discovered?.key === key && discovered.dir) return discovered.dir;

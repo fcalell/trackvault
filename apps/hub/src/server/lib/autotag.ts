@@ -20,6 +20,7 @@ import {
 	type TrackFacts,
 } from "@trackvault/core/providers";
 import { resolveName } from "@trackvault/core/taxonomy";
+import type { Db } from "./db.ts";
 import { statement } from "./raw.ts";
 import type { SettingsRow } from "./settings.ts";
 import type { Taxonomies } from "./taxonomy.ts";
@@ -28,17 +29,19 @@ const DAY = 86_400_000;
 
 // Provider responses live in `provider_cache` until their time is up: a re-run of
 // the same track (or the art job after the auto-tag) asks nobody twice.
-export function providerCache(days: number): ProviderCache | undefined {
+export function providerCache(db: Db, days: number): ProviderCache | undefined {
 	if (days <= 0) return undefined;
 	return {
 		get(key) {
 			const row = statement(
+				db,
 				"SELECT value FROM provider_cache WHERE key = @key AND expires_at > @now",
 			).get({ key, now: Date.now() }) as { value: string } | undefined;
 			return row ? JSON.parse(row.value) : undefined;
 		},
 		set(key, value, ttlMs) {
 			statement(
+				db,
 				"INSERT OR REPLACE INTO provider_cache (key, value, expires_at) VALUES (@key, @value, @at)",
 			).run({
 				key,
@@ -49,8 +52,8 @@ export function providerCache(days: number): ProviderCache | undefined {
 	};
 }
 
-export function purgeProviderCache(): void {
-	statement("DELETE FROM provider_cache WHERE expires_at <= @now").run({
+export function purgeProviderCache(db: Db): void {
+	statement(db, "DELETE FROM provider_cache WHERE expires_at <= @now").run({
 		now: Date.now(),
 	});
 }
@@ -78,10 +81,11 @@ const nonEmpty = (v: string | null): string | null =>
 // The providers the settings switch on and have what they need. The limiters live in
 // the instances, so a job builds the set once and every track shares them.
 export function buildProviders(
+	db: Db,
 	settings: SettingsRow,
 	options: { fetch?: typeof fetch } = {},
 ): ProviderSet {
-	const cache = providerCache(settings.autotagCacheDays);
+	const cache = providerCache(db, settings.autotagCacheDays);
 	const common = { fetch: options.fetch, cache };
 	const agent = nonEmpty(settings.autotagMusicbrainzAgent);
 	const userAgent = agent ?? "TrackVault/1.0";

@@ -2,7 +2,7 @@ import { access } from "node:fs/promises";
 import { eq, like, or } from "@slotform/db/orm";
 import { safeJoin } from "@trackvault/core/paths";
 import { files } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
+import type { Db } from "../lib/db.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { defineJob } from "../lib/job.ts";
 import {
@@ -42,7 +42,7 @@ export interface ScanResult {
 const escapeLike = (text: string): string => text.replace(/[\\%_]/g, "\\$&");
 
 // The files rows under a scope ("" is all of them), keyed by path.
-function knownUnder(scopes: readonly string[]): Map<string, KnownFile> {
+function knownUnder(db: Db, scopes: readonly string[]): Map<string, KnownFile> {
 	const map = new Map<string, KnownFile>();
 	const columns = {
 		id: files.id,
@@ -53,12 +53,11 @@ function knownUnder(scopes: readonly string[]): Map<string, KnownFile> {
 		inode: files.inode,
 		state: files.state,
 	};
-	const database = db();
 	const rows =
 		scopes.length === 1 && scopes[0] === ""
-			? database.select(columns).from(files).all()
+			? db.select(columns).from(files).all()
 			: scopes.flatMap((scope) =>
-					database
+					db
 						.select(columns)
 						.from(files)
 						.where(
@@ -78,9 +77,9 @@ function knownUnder(scopes: readonly string[]): Map<string, KnownFile> {
 export default defineJob<ScanPayload, ScanResult>({
 	kind: "scan",
 	concurrency: 1,
-	async run({ id: batchId, payload, signal, progress }) {
+	async run({ db, id: batchId, payload, signal, progress }) {
 		const started = Date.now();
-		const settings = readSettings();
+		const settings = readSettings(db);
 		const root = settings.libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		// Files do not move under a scan: the organiser and the quarantine wait for it.
@@ -96,7 +95,7 @@ export default defineJob<ScanPayload, ScanResult>({
 			for (const scope of scopes) if (scope !== "") safeJoin(root, scope);
 
 			progress(0, 0, "Looking for files");
-			const known = knownUnder(scopes);
+			const known = knownUnder(db, scopes);
 			const seen = new Map<string, FoundFile>();
 			const changed: FoundFile[] = [];
 			const onFound = (file: FoundFile): void => {
@@ -123,6 +122,7 @@ export default defineJob<ScanPayload, ScanResult>({
 				const outcomes = buffer;
 				buffer = [];
 				const applied = applyOutcomes(
+					db,
 					outcomes,
 					seen,
 					known,
@@ -163,14 +163,17 @@ export default defineJob<ScanPayload, ScanResult>({
 			);
 			if (gone.length > 0) {
 				progress(done, total, "Marking missing files");
-				markMissing(gone.map(([, row]) => row));
+				markMissing(
+					db,
+					gone.map(([, row]) => row),
+				);
 			}
 			result.missing = gone.length;
 			// New tracks get their waveforms, at low priority and in one job.
 			if (result.added > 0) {
-				enqueue(peaks, {}, { reuse: () => true });
-				if (readSettings().analyseAuto)
-					enqueue(analyse, {}, { reuse: (existing) => !existing.tracks });
+				enqueue(db, peaks, {}, { reuse: () => true });
+				if (readSettings(db).analyseAuto)
+					enqueue(db, analyse, {}, { reuse: (existing) => !existing.tracks });
 			}
 			result.tookMs = Date.now() - started;
 			const summary = [

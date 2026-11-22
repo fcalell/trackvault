@@ -37,19 +37,19 @@ export interface RulesResult {
 export default defineJob<RulesPayload, RulesResult>({
 	kind: "rules",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const rules = activeRules(payload.ruleIds);
+	async run({ db, id, payload, signal, progress }) {
+		const rules = activeRules(db, payload.ruleIds);
 		if (rules.length === 0 && payload.mode === "apply")
 			throw new Error("No cleanup rule is switched on. Enable one first.");
 		const compiled = compileRules(rules);
-		const context = { taxonomies: loadTaxonomies() };
+		const context = { taxonomies: loadTaxonomies(db) };
 		// A preview with no rule on reads nothing: it says so.
 		const ids =
 			rules.length === 0
 				? []
 				: payload.tracks
-					? selectedIds(payload.tracks)
-					: allTrackIds();
+					? selectedIds(db, payload.tracks)
+					: allTrackIds(db);
 		const total = ids.length;
 		const result: RulesResult = {
 			mode: payload.mode,
@@ -61,7 +61,7 @@ export default defineJob<RulesPayload, RulesResult>({
 		progress(0, total, "Reading tracks");
 
 		function* patches(): Generator<{ id: string; patch: TagValues }> {
-			for (const row of eachTrack(ids)) {
+			for (const row of eachTrack(db, ids)) {
 				signal.throwIfAborted();
 				result.scanned++;
 				const { patch, changes } = applyRules(
@@ -90,7 +90,9 @@ export default defineJob<RulesPayload, RulesResult>({
 		}
 
 		const writer =
-			payload.mode === "preview" ? new PreviewWriter(id, "rules") : undefined;
+			payload.mode === "preview"
+				? new PreviewWriter(db, id, "rules")
+				: undefined;
 		if (writer) {
 			// Nothing is yielded in a preview: the run itself fills the writer.
 			Array.from(patches());
@@ -103,14 +105,14 @@ export default defineJob<RulesPayload, RulesResult>({
 			origin: "rule" as const,
 			label: "Rules",
 		};
-		openBatch(info);
-		const applied = applyPatches(patches(), info, {
+		openBatch(db, info);
+		const applied = applyPatches(db, patches(), info, {
 			signal,
 			progress: (handled) => progress(handled, total, "Applying rules"),
 		});
 		result.tracks = applied.tracks;
 		result.fields = applied.fields;
-		const written = await flushTagWrites(id, {
+		const written = await flushTagWrites(db, id, {
 			signal,
 			progress: (done, of, message) => progress(done, of, message),
 		});

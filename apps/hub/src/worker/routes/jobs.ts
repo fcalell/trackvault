@@ -3,7 +3,6 @@ import { ApiError } from "@slotform/api/error";
 import { z } from "@slotform/api/schema";
 import { eq } from "@slotform/db/orm";
 import { jobs as jobsTable } from "../../schema/index.ts";
-import { db } from "../../server/lib/db.ts";
 import {
 	cancelJob,
 	getJob,
@@ -20,13 +19,13 @@ export const jobs = {
 				.default({ limit: 100 }),
 		)
 		.output(z.array(jobViewSchema))
-		.query(({ input }) => recentJobs(input.limit)),
+		.query(({ input, context: { db } }) => recentJobs(db, input.limit)),
 
 	get: procedure({ auth: true, reads: ["jobs"] })
 		.input(z.object({ id: z.string() }))
 		.output(jobViewSchema)
-		.query(({ input }) => {
-			const job = getJob(input.id);
+		.query(({ input, context: { db } }) => {
+			const job = getJob(db, input.id);
 			if (!job) throw new ApiError("NOT_FOUND");
 			return job;
 		}),
@@ -34,8 +33,8 @@ export const jobs = {
 	// What a finished job returned (counts, a note such as "needs ffmpeg").
 	result: procedure({ auth: true, reads: ["jobs"] })
 		.input(z.object({ id: z.string() }))
-		.query(({ input }) => {
-			const row = db()
+		.query(({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(jobsTable)
 				.where(eq(jobsTable.id, input.id))
@@ -48,8 +47,8 @@ export const jobs = {
 	retry: procedure({ auth: true, writes: ["jobs"] })
 		.input(z.object({ id: z.string() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const job = retryJob(input.id);
+		.mutation(({ input, context: { db } }) => {
+			const job = retryJob(db, input.id);
 			if (!job) throw new ApiError("NOT_FOUND");
 			return job;
 		}),
@@ -57,8 +56,8 @@ export const jobs = {
 	cancel: procedure({ auth: true, writes: ["jobs"] })
 		.input(z.object({ id: z.string() }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const job = cancelJob(input.id);
+		.mutation(({ input, context: { db } }) => {
+			const job = cancelJob(db, input.id);
 			if (!job) throw new ApiError("NOT_FOUND");
 			return job;
 		}),

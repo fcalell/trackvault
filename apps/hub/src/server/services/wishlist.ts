@@ -12,10 +12,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
 // retry schedule decides what is due; a run already queued or running is reused).
 export default defineService({
 	name: "wishlist",
-	start() {
-		timer = setInterval(() => {
-			if (slskdConfigured() && dueWants(1).length > 0)
-				enqueue(wishlist, {}, { reuse: (existing) => !existing.wantIds });
+	start({ log, jobContext }) {
+		timer = setInterval(async () => {
+			try {
+				const { db } = await jobContext();
+				if (slskdConfigured(db) && dueWants(db, 1).length > 0)
+					enqueue(db, wishlist, {}, { reuse: (existing) => !existing.wantIds });
+			} catch (error) {
+				log.error(
+					`wishlist: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
 		}, EVERY_MS);
 		return () => {
 			if (timer) clearInterval(timer);

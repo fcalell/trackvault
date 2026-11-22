@@ -1,15 +1,8 @@
-import { createClient } from "@slotform/db/sqlite";
-import * as schema from "../../schema/index.ts";
+import type { JobContext } from "virtual:slotform-procedure";
 
-type Db = ReturnType<typeof createClient<typeof schema>>;
-
-// The hub's one database handle, for the services. `createClient` opens each file
-// once per process and tunes the connection (WAL, mmap, cache), and the worker's
-// context takes the same handle, so a service and a procedure share one connection.
-export function db(): Db {
-	const file = process.env.DB_FILE;
-	if (!file) throw new Error("DB_FILE is not set");
-	return createClient(file, schema);
-}
+// The hub's database handle: the db plugin's client, which a procedure gets as
+// `context.db`, a service from `jobContext()` and a job from its run. `createClient`
+// opens each file once per process, so every one of them is the same connection.
+export type Db = JobContext["db"];
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];

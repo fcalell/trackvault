@@ -15,7 +15,6 @@ import {
 	fingerprints,
 	tracks,
 } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { eachTrack, type Selection, selectedIds } from "../lib/selection.ts";
 
@@ -47,11 +46,10 @@ const keyOf = (ids: readonly string[]): string =>
 export default defineJob<DedupePayload, DedupeResult>({
 	kind: "dedupe",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const database = db();
+	async run({ db, payload, signal, progress }) {
 		const started = new Date();
 		progress(0, 0, "Reading the library");
-		const rows = database
+		const rows = db
 			.select({
 				id: tracks.id,
 				audioHash: tracks.audioHash,
@@ -66,7 +64,7 @@ export default defineJob<DedupePayload, DedupeResult>({
 			.orderBy(tracks.seq)
 			.all();
 		const prints = new Map<string, Int32Array>();
-		for (const row of database
+		for (const row of db
 			.select({ trackId: fingerprints.trackId, data: fingerprints.data })
 			.from(fingerprints)
 			.all())
@@ -85,7 +83,7 @@ export default defineJob<DedupePayload, DedupeResult>({
 		signal.throwIfAborted();
 
 		const scope = payload.tracks
-			? new Set(selectedIds(payload.tracks))
+			? new Set(selectedIds(db, payload.tracks))
 			: undefined;
 		const groups = found.groups.filter(
 			(group) =>
@@ -116,9 +114,9 @@ export default defineJob<DedupePayload, DedupeResult>({
 				string,
 				ReturnType<typeof eachTrack> extends Generator<infer R> ? R : never
 			>();
-			for (const row of eachTrack(ids)) rowsById.set(row.id, row);
+			for (const row of eachTrack(db, ids)) rowsById.set(row.id, row);
 			const pathsOf = new Map<string, string[]>();
-			for (const file of database
+			for (const file of db
 				.select({ trackId: files.trackId, path: files.path })
 				.from(files)
 				.where(and(inArray(files.trackId, ids), eq(files.state, "ok")))
@@ -128,7 +126,7 @@ export default defineJob<DedupePayload, DedupeResult>({
 						...(pathsOf.get(file.trackId) ?? []),
 						file.path,
 					]);
-			database.transaction((tx) => {
+			db.transaction((tx) => {
 				for (const group of chunk) {
 					const members = group.trackIds.map(String);
 					const facts = new Map<string, TrackFacts>();
@@ -214,8 +212,7 @@ export default defineJob<DedupePayload, DedupeResult>({
 
 		// Groups an earlier full run found and this one did not are gone.
 		if (!scope)
-			database
-				.delete(dupeGroups)
+			db.delete(dupeGroups)
 				.where(
 					and(eq(dupeGroups.state, "open"), lt(dupeGroups.updatedAt, started)),
 				)

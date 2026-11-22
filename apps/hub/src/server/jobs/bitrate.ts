@@ -29,14 +29,14 @@ const GROUP = 50;
 export default defineJob<BitratePayload, BitrateResult>({
 	kind: "bitrate",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		if (!(await ffmpegAvailable())) {
 			progress(0, 0, "Needs ffmpeg on the hub's PATH");
 			return { checked: 0, fake: 0, suspect: 0, skipped: "needs ffmpeg" };
 		}
-		const todo = healthCandidates("bitrate_verdict", payload.trackIds);
+		const todo = healthCandidates(db, "bitrate_verdict", payload.trackIds);
 		const result: BitrateResult = { checked: 0, fake: 0, suspect: 0 };
 		let pending: HealthWrite[] = [];
 		let next = 0;
@@ -72,7 +72,7 @@ export default defineJob<BitratePayload, BitrateResult>({
 				if (pending.length >= GROUP) {
 					const group = pending;
 					pending = [];
-					writeHealth(group);
+					writeHealth(db, group);
 				}
 				progress(result.checked, todo.length, "Measuring spectra");
 			}
@@ -80,7 +80,7 @@ export default defineJob<BitratePayload, BitrateResult>({
 		try {
 			await Promise.all([worker(), worker()]);
 		} finally {
-			writeHealth(pending);
+			writeHealth(db, pending);
 		}
 		progress(
 			result.checked,

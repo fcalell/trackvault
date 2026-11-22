@@ -21,14 +21,14 @@ export interface InboxApproveResult {
 export default defineJob<InboxApprovePayload, InboxApproveResult>({
 	kind: "inbox-approve",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
+	async run({ db, id, payload, signal, progress }) {
 		if (payload.action === "reject") {
-			const rejected = await rejectItems(payload.ids, id, signal);
+			const rejected = await rejectItems(db, payload.ids, id, signal);
 			progress(rejected, rejected, `${rejected} rejected`);
 			return { approved: 0, replaced: 0, rejected, failed: 0, errors: [] };
 		}
 		progress(0, payload.ids.length, "Filing tracks");
-		const done = await approveItems(payload.ids, {
+		const done = await approveItems(db, payload.ids, {
 			batchId: id,
 			origin: "ui",
 			signal,

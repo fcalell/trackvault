@@ -3,7 +3,6 @@ import { defineService } from "@slotform/node/server";
 import { jobs } from "../../schema/index.ts";
 import backup from "../jobs/backup.ts";
 import { lastDue } from "../lib/backup/schedule.ts";
-import { db } from "../lib/db.ts";
 import { readSettings } from "../lib/settings.ts";
 import { enqueue } from "./jobs.ts";
 
@@ -16,13 +15,14 @@ const FIRST_MS = 15 * 1000;
 // not retry every minute). A hub that was off at the hour backs up when it starts.
 export default defineService({
 	name: "backup",
-	start({ log }) {
-		const check = (): void => {
+	start({ log, jobContext }) {
+		const check = async (): Promise<void> => {
 			try {
-				const settings = readSettings();
+				const { db } = await jobContext();
+				const settings = readSettings(db);
 				if (!settings.backupEnabled) return;
 				const due = lastDue(new Date(), settings.backupHour);
-				const attempted = db()
+				const attempted = db
 					.select({ id: jobs.id })
 					.from(jobs)
 					.where(and(eq(jobs.kind, "backup"), gte(jobs.createdAt, due)))
@@ -30,7 +30,7 @@ export default defineService({
 					.get();
 				if (attempted) return;
 				log.info("daily backup is due");
-				enqueue(backup, { kind: "auto" }, { reuse: () => true });
+				enqueue(db, backup, { kind: "auto" }, { reuse: () => true });
 			} catch (error) {
 				log.error(`backup schedule: ${(error as Error).message}`);
 			}

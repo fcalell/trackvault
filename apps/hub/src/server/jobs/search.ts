@@ -26,8 +26,8 @@ export default defineJob<SearchPayload, SearchResult>({
 	kind: "search",
 	concurrency: 2,
 	maxAttempts: 1,
-	async run({ id, payload, signal, progress }) {
-		const client = slskdClient();
+	async run({ db, id, payload, signal, progress }) {
+		const client = slskdClient(db);
 		progress(0, 0, `Searching: ${payload.query}`);
 		const want =
 			payload.artist !== undefined && payload.title !== undefined
@@ -38,6 +38,7 @@ export default defineJob<SearchPayload, SearchResult>({
 					}
 				: wantOfQuery(payload.query);
 		const summary = await searchAndStore(
+			db,
 			client,
 			payload.searchId ?? id,
 			payload.query,

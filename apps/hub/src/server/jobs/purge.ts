@@ -1,6 +1,5 @@
 import { and, eq, inArray, lt } from "@slotform/db/orm";
 import { files, tracks, trackTombstones } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { acquireFs } from "../lib/fs-lock.ts";
 import { purgeRejected } from "../lib/inbox/files.ts";
 import { defineJob } from "../lib/job.ts";
@@ -26,8 +25,8 @@ export interface PurgeResult {
 export default defineJob<PurgePayload, PurgeResult>({
 	kind: "purge",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		const where = and(
 			eq(files.state, "quarantined"),
@@ -39,7 +38,7 @@ export default defineJob<PurgePayload, PurgeResult>({
 					)
 				: undefined,
 		);
-		const rows = db().select().from(files).where(where).all();
+		const rows = db.select().from(files).where(where).all();
 		progress(0, rows.length, "Deleting files");
 		const release = await acquireFs(signal);
 		const result: PurgeResult = { deleted: 0, failed: 0 };
@@ -60,8 +59,8 @@ export default defineJob<PurgePayload, PurgeResult>({
 			}
 			let version = 0;
 			for (let i = 0; i < gone.length; i += 400) {
-				version = db().transaction((tx) => {
-					const v = bumpVersion(tx);
+				version = db.transaction((tx) => {
+					const v = bumpVersion(db, tx);
 					tx.delete(files)
 						.where(inArray(files.id, gone.slice(i, i + 400)))
 						.run();
@@ -71,7 +70,7 @@ export default defineJob<PurgePayload, PurgeResult>({
 			// A track with no file left is gone from the library for good.
 			const orphans = [...trackIds].filter(
 				(id) =>
-					!db()
+					!db
 						.select({ id: files.id })
 						.from(files)
 						.where(eq(files.trackId, id))
@@ -79,8 +78,8 @@ export default defineJob<PurgePayload, PurgeResult>({
 						.get(),
 			);
 			for (let i = 0; i < orphans.length; i += 400) {
-				version = db().transaction((tx) => {
-					const v = bumpVersion(tx);
+				version = db.transaction((tx) => {
+					const v = bumpVersion(db, tx);
 					const gone = orphans.slice(i, i + 400);
 					// A device reading changes since a version learns of the removal here.
 					tx.insert(trackTombstones)

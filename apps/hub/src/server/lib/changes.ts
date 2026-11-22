@@ -11,7 +11,7 @@ import {
 	tracks,
 } from "../../schema/index.ts";
 import { bumpVersion, notifyChanged } from "../services/library.ts";
-import { db, type Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { inserter, statement } from "./raw.ts";
 import { readSettings } from "./settings.ts";
 import {
@@ -78,12 +78,13 @@ const DERIVED_COLUMNS = [
 	["issues", "issues"],
 ] as const;
 
-function updateFor(keys: readonly string[]) {
+function updateFor(db: Db, keys: readonly string[]) {
 	const columns = keys.map((key) => {
 		const derived = DERIVED_COLUMNS.find(([name]) => name === key);
 		return `"${derived ? derived[1] : columnOf(key as TagKey)}" = @${key}`;
 	});
 	return statement(
+		db,
 		`UPDATE tracks SET ${columns.join(", ")}, updated_at = @now, version = @version WHERE id = @id`,
 	);
 }
@@ -111,8 +112,8 @@ export function ensureBatch(
 
 // A job that writes a batch opens it before it reads anything, so the batch its act
 // linked to exists even when the run changes nothing (it then holds 0 changes).
-export function openBatch(info: BatchInfo): void {
-	db().transaction((tx) => ensureBatch(tx, info, 0, new Date()));
+export function openBatch(db: Db, info: BatchInfo): void {
+	db.transaction((tx) => ensureBatch(tx, info, 0, new Date()));
 }
 
 export interface ApplyResult {
@@ -128,6 +129,7 @@ export interface ApplyResult {
 // each field that really changes. `entries` is read as it goes; `progress` hears
 // the entries handled. Safe to repeat: a field already at its value changes nothing.
 export function applyPatches(
+	db: Db,
 	entries: Iterable<PatchEntry>,
 	info: BatchInfo,
 	options: {
@@ -143,8 +145,7 @@ export function applyPatches(
 		) => { touched: string[]; logged: number };
 	} = {},
 ): ApplyResult {
-	const database = db();
-	const lowKbps = readSettings().lowBitrateThreshold;
+	const lowKbps = readSettings(db).lowBitrateThreshold;
 	const result: ApplyResult = { tracks: 0, fields: 0, ids: [], version: 0 };
 	let handled = 0;
 	let chunk: PatchEntry[] = [];
@@ -156,8 +157,8 @@ export function applyPatches(
 		const ids = group.map((entry) => entry.id);
 		const touched: string[] = [];
 		let version = 0;
-		database.transaction((tx) => {
-			version = bumpVersion(tx);
+		db.transaction((tx) => {
+			version = bumpVersion(db, tx);
 			const now = new Date();
 			const rows = new Map<string, TrackRow>();
 			for (const row of tx
@@ -198,14 +199,14 @@ export function applyPatches(
 				for (const [name] of DERIVED_COLUMNS)
 					if (follows[name] !== (before as Record<string, unknown>)[name])
 						changed[name] = follows[name];
-				updateFor(Object.keys(changed).sort()).run({
+				updateFor(db, Object.keys(changed).sort()).run({
 					...changed,
 					now: now.getTime(),
 					version,
 					id: entry.id,
 				});
 				for (const edit of edits) {
-					insertChange({
+					insertChange(db, {
 						entity: "track",
 						entityId: entry.id,
 						field: edit.key,
@@ -258,13 +259,13 @@ export interface WriteResult {
 // Puts a patch into the tags of every file the track has on disk, and records the
 // file's new size, mtime and inode so the scanner does not read it back as a change.
 export async function writeTrackFiles(
+	db: Db,
 	root: string,
 	trackId: string,
 	patch: TagPatch,
 	result: WriteResult,
 ): Promise<void> {
-	const database = db();
-	const rows = database
+	const rows = db
 		.select({ id: files.id, path: files.path })
 		.from(files)
 		.where(and(eq(files.trackId, trackId), eq(files.state, "ok")))
@@ -274,7 +275,7 @@ export async function writeTrackFiles(
 		if (result.errors.length < 20)
 			result.errors.push(`${trackId}: no file on disk`);
 	}
-	const audioHash = database
+	const audioHash = db
 		.select({ audioHash: tracks.audioHash })
 		.from(tracks)
 		.where(eq(tracks.id, trackId))
@@ -290,8 +291,7 @@ export async function writeTrackFiles(
 			const fresh = audioHash
 				? await refreshFileHash(absolute, audioHash).catch(() => null)
 				: null;
-			database
-				.update(files)
+			db.update(files)
 				.set({
 					size: info.size,
 					mtimeMs: Math.floor(info.mtimeMs),
@@ -314,8 +314,8 @@ export async function writeTrackFiles(
 	// new file hash is a change of the track, so its version moves on.
 	if (hashed) {
 		let version = 0;
-		database.transaction((tx) => {
-			version = bumpVersion(tx);
+		db.transaction((tx) => {
+			version = bumpVersion(db, tx);
 			tx.update(tracks).set({ version }).where(eq(tracks.id, trackId)).run();
 		});
 		notifyChanged([trackId], version);
@@ -327,6 +327,7 @@ const TAG_SET = new Set<string>(TAG_KEYS);
 // Writes to the files the tag fields a batch changed (the batch's rows in `changes`
 // are the truth, so a job resumed after a restart writes what the first run did not).
 export async function flushTagWrites(
+	db: Db,
 	batchId: string,
 	options: {
 		signal?: AbortSignal;
@@ -334,9 +335,9 @@ export async function flushTagWrites(
 	} = {},
 ): Promise<WriteResult> {
 	const result: WriteResult = { written: 0, failed: 0, errors: [] };
-	const root = readSettings().libraryRoot;
+	const root = readSettings(db).libraryRoot;
 	if (!root) throw new Error("The library folder is not set");
-	const rows = db()
+	const rows = db
 		.select({
 			entityId: changes.entityId,
 			field: changes.field,
@@ -362,7 +363,7 @@ export async function flushTagWrites(
 			const at = next++;
 			const item = items[at];
 			if (!item) return;
-			await writeTrackFiles(root, item[0], item[1], result);
+			await writeTrackFiles(db, root, item[0], item[1], result);
 			done++;
 			options.progress?.(done, items.length, "Writing tags");
 		}

@@ -3,7 +3,6 @@ import { fingerprintFile, fingerprintToBytes } from "@trackvault/core/dedupe";
 import { binaryAvailable } from "@trackvault/core/exec";
 import { safeJoin } from "@trackvault/core/paths";
 import { files, fingerprints } from "../../schema/index.ts";
-import { db } from "../lib/db.ts";
 import { defineJob } from "../lib/job.ts";
 import { readSettings } from "../lib/settings.ts";
 import { enqueue } from "../services/jobs.ts";
@@ -27,18 +26,18 @@ export interface FingerprintResult {
 export default defineJob<FingerprintPayload, FingerprintResult>({
 	kind: "fingerprint",
 	concurrency: 1,
-	async run({ payload, signal, progress }) {
-		const root = readSettings().libraryRoot;
+	async run({ db, payload, signal, progress }) {
+		const root = readSettings(db).libraryRoot;
 		if (!root) throw new Error("The library folder is not set");
 		const finish = (result: FingerprintResult): FingerprintResult => {
-			if (payload.afterwards) enqueue(dedupe, payload.afterwards);
+			if (payload.afterwards) enqueue(db, dedupe, payload.afterwards);
 			return result;
 		};
 		if (!(await binaryAvailable("fpcalc", "-version"))) {
 			progress(0, 0, "Needs fpcalc (Chromaprint) on the hub's PATH");
 			return finish({ made: 0, failed: 0, skipped: "needs fpcalc" });
 		}
-		const rows = db()
+		const rows = db
 			.select({
 				trackId: files.trackId,
 				path: sql<string>`min(${files.path})`,
@@ -69,8 +68,7 @@ export default defineJob<FingerprintPayload, FingerprintResult>({
 				if (!row) return;
 				const found = await fingerprintFile(safeJoin(root, row.path));
 				if (found.ok) {
-					db()
-						.insert(fingerprints)
+					db.insert(fingerprints)
 						.values({
 							trackId: row.trackId as string,
 							data: Buffer.from(fingerprintToBytes(found.fingerprint)),

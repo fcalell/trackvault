@@ -25,13 +25,14 @@ export interface EditResult {
 export default defineJob<EditPayload, EditResult>({
 	kind: "edit",
 	concurrency: 1,
-	async run({ id, payload, signal, progress }) {
-		const ids = selectedIds(payload.tracks);
+	async run({ db, id, payload, signal, progress }) {
+		const ids = selectedIds(db, payload.tracks);
 		const total = ids.length;
 		progress(0, total, "Editing tags");
 		const info = { batchId: id, origin: "ui" as const, label: "Edit tags" };
-		openBatch(info);
+		openBatch(db, info);
 		const applied = applyPatches(
+			db,
 			ids.map((trackId) => ({ id: trackId, patch: payload.patch })),
 			info,
 			{
@@ -39,6 +40,7 @@ export default defineJob<EditPayload, EditResult>({
 				progress: (handled) => progress(handled, total, "Editing tags"),
 				after: (tx, chunk, _version, now) =>
 					applyTagSets(
+						db,
 						tx,
 						chunk,
 						payload.addTags,
@@ -48,7 +50,7 @@ export default defineJob<EditPayload, EditResult>({
 					),
 			},
 		);
-		const written = await flushTagWrites(id, {
+		const written = await flushTagWrites(db, id, {
 			signal,
 			progress: (done, of, message) => progress(done, of, message),
 		});

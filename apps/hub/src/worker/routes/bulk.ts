@@ -15,7 +15,7 @@ import organise from "../../server/jobs/organise.ts";
 import quarantine from "../../server/jobs/quarantine.ts";
 import rules from "../../server/jobs/rules.ts";
 import { clean } from "../../server/lib/changes.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import {
 	libraryQuery,
 	libraryWhere,
@@ -35,14 +35,14 @@ const SAMPLE = 40;
 // The Edit tags form's input, read as the patch, the tag ids and the job's payload.
 const editInput = z.object({ tracks: tracksInput, ...editFields });
 
-function editOf(input: z.infer<typeof editInput>) {
+function editOf(db: Db, input: z.infer<typeof editInput>) {
 	const parsed = tagPatch.safeParse(patchOf(input));
 	if (!parsed.success)
 		throw new ApiError("BAD_REQUEST", {
 			message: parsed.error.issues[0]?.message ?? "Check the values",
 		});
 	const ids = new Map(
-		db()
+		db
 			.select()
 			.from(tags)
 			.all()
@@ -65,16 +65,15 @@ export const bulk = {
 	// before and after, and how many tracks it names. Nothing is written.
 	preview: procedure({ auth: true, reads: ["tracks", "tags"] })
 		.input(editInput)
-		.query(({ input: given }) => {
-			const database = db();
-			const { patch, addTags, removeTags } = editOf(given);
+		.query(({ input: given, context: { db } }) => {
+			const { patch, addTags, removeTags } = editOf(db, given);
 			const input = { tracks: given.tracks, patch, addTags, removeTags };
-			const version = readSettings().libraryVersion;
+			const version = readSettings(db).libraryVersion;
 			const selection =
 				"query" in input.tracks
 					? {
 							...input.tracks,
-							query: prepareQuery(database, input.tracks.query, version),
+							query: prepareQuery(db, input.tracks.query, version),
 						}
 					: input.tracks;
 			const where = chosenWhere(selection, {
@@ -84,9 +83,8 @@ export const bulk = {
 			const total =
 				"ids" in selection
 					? selection.ids.length
-					: (database.select({ n: count() }).from(tracks).where(where).get()
-							?.n ?? 0);
-			const rows = database
+					: (db.select({ n: count() }).from(tracks).where(where).get()?.n ?? 0);
+			const rows = db
 				.select()
 				.from(tracks)
 				.where(where)
@@ -94,7 +92,7 @@ export const bulk = {
 				.limit(SAMPLE)
 				.all();
 			const names = new Map(
-				database
+				db
 					.select()
 					.from(tags)
 					.all()
@@ -102,7 +100,7 @@ export const bulk = {
 			);
 			const tagsOf = new Map<string, string[]>();
 			if (input.addTags.length + input.removeTags.length > 0) {
-				for (const row of database
+				for (const row of db
 					.select({ trackId: trackTags.trackId, tagId: trackTags.tagId })
 					.from(trackTags)
 					.where(
@@ -178,8 +176,8 @@ export const bulk = {
 	edit: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.input(editInput)
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			const { patch, addTags, removeTags } = editOf(input);
+		.mutation(({ input, context: { db } }) => {
+			const { patch, addTags, removeTags } = editOf(db, input);
 			if (
 				Object.keys(patch).length === 0 &&
 				addTags.length + removeTags.length === 0
@@ -187,7 +185,7 @@ export const bulk = {
 				throw new ApiError("BAD_REQUEST", {
 					message: "Enter a value to change.",
 				});
-			return enqueue(edit, {
+			return enqueue(db, edit, {
 				tracks: input.tracks,
 				patch,
 				addTags,
@@ -199,18 +197,18 @@ export const bulk = {
 	rules: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.input(z.object({ tracks: tracksInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(rules, { mode: "apply", tracks: input.tracks }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, rules, { mode: "apply", tracks: input.tracks }),
 		),
 
 	// The organiser's saved template over a selection.
 	organise: procedure({ auth: true, writes: ["tracks", "files", "jobs"] })
 		.input(z.object({ tracks: tracksInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(organise, {
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, organise, {
 				mode: "apply",
-				template: readSettings().organiseTemplate,
+				template: readSettings(db).organiseTemplate,
 				tracks: input.tracks,
 			}),
 		),
@@ -219,38 +217,42 @@ export const bulk = {
 	quarantine: procedure({ auth: true, writes: ["tracks", "files", "jobs"] })
 		.input(z.object({ tracks: tracksInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(quarantine, { tracks: input.tracks })),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, quarantine, { tracks: input.tracks }),
+		),
 
 	// Duplicates of the selection: fingerprints first when fpcalc is there, then the
 	// search over the library, keeping the groups that hold one of these tracks.
 	dedupe: procedure({ auth: true, writes: ["dupeGroups", "jobs"] })
 		.input(z.object({ tracks: tracksInput }))
 		.output(jobViewSchema)
-		.mutation(async ({ input }) =>
+		.mutation(async ({ input, context: { db } }) =>
 			(await binaryAvailable("fpcalc", "-version"))
-				? enqueue(fingerprint, { afterwards: { tracks: input.tracks } })
-				: enqueue(dedupe, { tracks: input.tracks }),
+				? enqueue(db, fingerprint, { afterwards: { tracks: input.tracks } })
+				: enqueue(db, dedupe, { tracks: input.tracks }),
 		),
 
 	// Asks the auto-tag providers about the selection; the results wait in Auto-tag review.
 	autotag: procedure({ auth: true, writes: ["proposals", "jobs"] })
 		.input(z.object({ tracks: tracksInput }))
 		.output(jobViewSchema)
-		.mutation(({ input }) => enqueue(autotag, { tracks: input.tracks })),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, autotag, { tracks: input.tracks }),
+		),
 
 	// Cover art for the selection: found, embedded, the "No artwork" flag cleared.
 	art: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.input(z.object({ tracks: tracksInput, force: z.boolean().default(false) }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(art, { tracks: input.tracks, force: input.force }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, art, { tracks: input.tracks, force: input.force }),
 		),
 
 	// BPM, key, energy and loudness measured from the audio.
 	analyse: procedure({ auth: true, writes: ["tracks", "jobs"] })
 		.input(z.object({ tracks: tracksInput, force: z.boolean().default(false) }))
 		.output(jobViewSchema)
-		.mutation(({ input }) =>
-			enqueue(analyse, { tracks: input.tracks, force: input.force }),
+		.mutation(({ input, context: { db } }) =>
+			enqueue(db, analyse, { tracks: input.tracks, force: input.force }),
 		),
 };

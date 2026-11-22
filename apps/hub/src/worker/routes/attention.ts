@@ -21,5 +21,5 @@ export const attention = {
 				backupFailed: z.boolean(),
 			}),
 		)
-		.query(() => attentionCounts()),
+		.query(({ context: { db } }) => attentionCounts(db)),
 };

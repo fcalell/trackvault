@@ -1,6 +1,7 @@
 import { ftsQuery } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import type { LibraryEntry, LibraryIndex } from "@trackvault/core/ranking";
+import type { Db } from "./db.ts";
 import { statement } from "./raw.ts";
 
 interface Row {
@@ -28,18 +29,18 @@ const entry = (row: Row): LibraryEntry => ({
 
 // core/ranking's "already in the library" over the hub: the artist+title block key
 // (an index lookup) and the title words (FTS5), a few ms each at 50k tracks.
-export const hubLibraryIndex: LibraryIndex = {
+export const hubLibraryIndex = (db: Db): LibraryIndex => ({
 	lookup(keys) {
 		const out = new Map<string, LibraryEntry>();
 		if (keys.blockKey !== "|")
-			for (const row of statement(BY_BLOCK).all({
+			for (const row of statement(db, BY_BLOCK).all({
 				key: keys.blockKey,
 			}) as Row[])
 				out.set(row.id, entry(row));
 		const match = ftsQuery(keys.titleKey, { prefix: false });
 		if (match)
-			for (const row of statement(BY_TITLE).all({ match }) as Row[])
+			for (const row of statement(db, BY_TITLE).all({ match }) as Row[])
 				out.set(row.id, entry(row));
 		return [...out.values()];
 	},
-};
+});

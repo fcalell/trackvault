@@ -11,7 +11,7 @@ import {
 	wishlist,
 } from "../../schema/index.ts";
 import search from "../../server/jobs/search.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { resultsByIds, startDownload } from "../../server/lib/downloads.ts";
 import { readSettings } from "../../server/lib/settings.ts";
 import {
@@ -45,8 +45,8 @@ const mask = (key: string | null): string | null =>
 		? `${"•".repeat(Math.max(4, Math.min(key.length - 4, 12)))}${key.slice(-4)}`
 		: null;
 
-function settingsOf() {
-	const s = readSettings();
+function settingsOf(db: Db) {
+	const s = readSettings(db);
 	return {
 		slskdUrl: s.slskdUrl,
 		slskdApiKey: mask(s.slskdApiKey),
@@ -55,7 +55,7 @@ function settingsOf() {
 		slskdMaxQueue: s.slskdMaxQueue,
 		wishlistAutoDownload: s.wishlistAutoDownload,
 		wishlistMinScore: s.wishlistMinScore,
-		configured: slskdConfigured(),
+		configured: slskdConfigured(db),
 	};
 }
 
@@ -91,7 +91,7 @@ const parts = (path: string): string[] => path.split(/[\\/]+/).filter(Boolean);
 export const soulseek = {
 	settings: procedure({ auth: true, reads: ["settings"] })
 		.output(settingsView)
-		.query(() => settingsOf()),
+		.query(({ context: { db } }) => settingsOf(db)),
 
 	updateSettings: procedure({ auth: true, writes: ["settings"] })
 		.input(
@@ -123,11 +123,10 @@ export const soulseek = {
 			}),
 		)
 		.output(settingsView)
-		.mutation(({ input }) => {
-			readSettings();
+		.mutation(({ input, context: { db } }) => {
+			readSettings(db);
 			const orNull = (v: string | null): string | null => (v ? v : null);
-			db()
-				.update(settingsTable)
+			db.update(settingsTable)
 				.set({
 					...(input.slskdUrl !== undefined && {
 						slskdUrl: orNull(input.slskdUrl),
@@ -154,15 +153,15 @@ export const soulseek = {
 				})
 				.where(eq(settingsTable.id, 1))
 				.run();
-			return settingsOf();
+			return settingsOf(db);
 		}),
 
 	// Asks slskd who it is and whether it is on the Soulseek network.
 	test: procedure({ auth: true })
 		.output(z.object({ message: z.string() }))
-		.mutation(async () => {
+		.mutation(async ({ context: { db } }) => {
 			try {
-				const client = slskdClient();
+				const client = slskdClient(db);
 				const [app, server] = await Promise.all([
 					client.application.state(),
 					client.server.state(),
@@ -186,12 +185,12 @@ export const soulseek = {
 			z.object({ query: z.string().trim().min(2, "Enter what to search for") }),
 		)
 		.output(jobViewSchema)
-		.mutation(({ input }) => {
-			if (!slskdConfigured())
+		.mutation(({ input, context: { db } }) => {
+			if (!slskdConfigured(db))
 				throw new ApiError("BAD_REQUEST", {
 					message: new NotConfigured().message,
 				});
-			return enqueue(search, { query: input.query });
+			return enqueue(db, search, { query: input.query });
 		}),
 
 	// The ranked candidates of a search or a want (`want-<id>`), best first, in windows.
@@ -202,10 +201,9 @@ export const soulseek = {
 		reads: ["searchResults", "downloads", "tracks"],
 	})
 		.input(z.object({ searchId: z.string() }))
-		.query(({ input }) => {
-			const database = db();
+		.query(({ input, context: { db } }) => {
 			const where = eq(searchResults.searchId, input.searchId);
-			const rows = database
+			const rows = db
 				.select()
 				.from(searchResults)
 				.where(where)
@@ -218,7 +216,7 @@ export const soulseek = {
 			);
 			const labels = new Map<string, string>();
 			if (trackIds.length > 0)
-				for (const t of database
+				for (const t of db
 					.select({ id: tracks.id, title: tracks.title, artist: tracks.artist })
 					.from(tracks)
 					.where(inArray(tracks.id, trackIds))
@@ -229,7 +227,7 @@ export const soulseek = {
 					);
 			const requested = new Map<string, string>();
 			if (rows.length > 0)
-				for (const d of database
+				for (const d of db
 					.select({
 						username: downloads.username,
 						filename: downloads.filename,
@@ -273,8 +271,8 @@ export const soulseek = {
 				};
 			});
 			const total =
-				database.select({ n: count() }).from(searchResults).where(where).get()
-					?.n ?? 0;
+				db.select({ n: count() }).from(searchResults).where(where).get()?.n ??
+				0;
 			return {
 				data: data.map((row) => resultRow.parse(row)),
 				total,
@@ -291,12 +289,13 @@ export const soulseek = {
 			}),
 		)
 		.output(z.object({ id: z.string() }))
-		.mutation(async ({ input }) => {
-			const [candidate] = resultsByIds([input.resultId]);
+		.mutation(async ({ input, context: { db } }) => {
+			const [candidate] = resultsByIds(db, [input.resultId]);
 			if (!candidate) throw new ApiError("NOT_FOUND");
 			try {
 				const id = await startDownload(
-					slskdClient(),
+					db,
+					slskdClient(db),
 					candidate,
 					input.wantId ?? null,
 				);
@@ -309,25 +308,23 @@ export const soulseek = {
 	// Stops a transfer (and drops slskd's record of it).
 	cancel: procedure({ auth: true, writes: ["downloads", "wishlist"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(async ({ input }) => {
-			const row = db()
+		.mutation(async ({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(downloads)
 				.where(eq(downloads.id, input.id))
 				.get();
 			if (!row) throw new ApiError("NOT_FOUND");
-			if (row.slskdId && slskdConfigured())
-				await slskdClient()
+			if (row.slskdId && slskdConfigured(db))
+				await slskdClient(db)
 					.downloads.cancel(row.username, row.slskdId, true)
 					.catch(() => undefined);
-			db()
-				.update(downloads)
+			db.update(downloads)
 				.set({ state: "cancelled", updatedAt: new Date() })
 				.where(eq(downloads.id, row.id))
 				.run();
 			if (row.wantId !== null)
-				db()
-					.update(wishlist)
+				db.update(wishlist)
 					.set({ status: "wanted", updatedAt: new Date() })
 					.where(
 						and(
@@ -336,14 +333,14 @@ export const soulseek = {
 						),
 					)
 					.run();
-			announceTransfer(row.id);
+			announceTransfer(db, row.id);
 		}),
 
 	// Asks for a failed or cancelled file again.
 	retry: procedure({ auth: true, writes: ["downloads"] })
 		.input(z.object({ id: z.string() }))
-		.mutation(async ({ input }) => {
-			const row = db()
+		.mutation(async ({ input, context: { db } }) => {
+			const row = db
 				.select()
 				.from(downloads)
 				.where(eq(downloads.id, input.id))
@@ -351,7 +348,8 @@ export const soulseek = {
 			if (!row) throw new ApiError("NOT_FOUND");
 			try {
 				await startDownload(
-					slskdClient(),
+					db,
+					slskdClient(db),
 					{
 						username: row.username,
 						filename: row.filename,
@@ -372,29 +370,30 @@ export const soulseek = {
 		}),
 
 	// Takes the finished, failed and cancelled rows off the list.
-	clear: procedure({ auth: true, writes: ["downloads"] }).mutation(() => {
-		const done = db()
-			.select({ id: downloads.id })
-			.from(downloads)
-			.where(
-				notInArray(downloads.state, [
-					"requested",
-					"queued",
-					"downloading",
-					"completed",
-				]),
-			)
-			.all();
-		for (const row of done) removeTransferView(row.id);
-		if (done.length > 0)
-			db()
-				.delete(downloads)
+	clear: procedure({ auth: true, writes: ["downloads"] }).mutation(
+		({ context: { db } }) => {
+			const done = db
+				.select({ id: downloads.id })
+				.from(downloads)
 				.where(
-					inArray(
-						downloads.id,
-						done.map((row) => row.id),
-					),
+					notInArray(downloads.state, [
+						"requested",
+						"queued",
+						"downloading",
+						"completed",
+					]),
 				)
-				.run();
-	}),
+				.all();
+			for (const row of done) removeTransferView(row.id);
+			if (done.length > 0)
+				db.delete(downloads)
+					.where(
+						inArray(
+							downloads.id,
+							done.map((row) => row.id),
+						),
+					)
+					.run();
+		},
+	),
 };

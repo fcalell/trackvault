@@ -2,7 +2,7 @@ import { procedure } from "virtual:slotform-procedure";
 import { ApiError } from "@slotform/api/error";
 import { selector, z } from "@slotform/api/schema";
 import { resolveConflicts } from "../../server/lib/conflicts.ts";
-import { db } from "../../server/lib/db.ts";
+import type { Db } from "../../server/lib/db.ts";
 import { statement } from "../../server/lib/raw.ts";
 import { connectedDevices, sendToDevice } from "../../server/lib/sync/wake.ts";
 
@@ -163,8 +163,9 @@ function sides(row: {
 
 // The machines that have a key or have said hello: their status, what they hold and
 // whether Rekordbox on them is ready to be written.
-function allDevices(): z.infer<typeof deviceView>[] {
+function allDevices(db: Db): z.infer<typeof deviceView>[] {
 	const rows = statement(
+		db,
 		`SELECT coalesce(d.id, k.id) AS id, d.name AS name, k.name AS keyName, k.start AS keyStart,
 			k.created_at AS createdAt, k.expires_at AS expiresAt, (k.id IS NOT NULL) AS hasKey,
 			d.platform AS platform, d.hostname AS hostname, d.local_root AS localRoot,
@@ -183,6 +184,7 @@ function allDevices(): z.infer<typeof deviceView>[] {
 		{ ok: number; pending: number; failed: number }
 	>();
 	for (const f of statement(
+		db,
 		"SELECT device_id AS d, state, count(*) AS n FROM device_files GROUP BY device_id, state",
 	).all() as Array<{ d: string; state: string; n: number }>) {
 		const entry = files.get(f.d) ?? { ok: 0, pending: 0, failed: 0 };
@@ -199,6 +201,7 @@ function allDevices(): z.infer<typeof deviceView>[] {
 	const conflicts = new Map(
 		(
 			statement(
+				db,
 				"SELECT device_id AS d, count(*) AS n FROM conflicts WHERE state = 'open' GROUP BY device_id",
 			).all() as Array<{ d: string; n: number }>
 		).map((row) => [row.d, row.n]),
@@ -253,7 +256,7 @@ export const devices = {
 		reads: ["devices", "deviceFiles", "conflicts", "apikey"],
 	})
 		.output(z.array(deviceView))
-		.query(allDevices),
+		.query(({ context: { db } }) => allDevices(db)),
 
 	// One device.
 	get: procedure({
@@ -262,8 +265,8 @@ export const devices = {
 	})
 		.input(z.object({ id: z.string() }))
 		.output(deviceView)
-		.query(({ input }) => {
-			const found = allDevices().find((device) => device.id === input.id);
+		.query(({ input, context: { db } }) => {
+			const found = allDevices(db).find((device) => device.id === input.id);
 			if (!found) throw new ApiError("NOT_FOUND");
 			return found;
 		}),
@@ -272,8 +275,11 @@ export const devices = {
 	unmatched: procedure({ auth: true, reads: ["devices"] })
 		.input(z.object({ id: z.string() }))
 		.output(z.array(unmatchedView))
-		.query(({ input }) => {
-			const row = statement("SELECT activity FROM devices WHERE id = @id").get({
+		.query(({ input, context: { db } }) => {
+			const row = statement(
+				db,
+				"SELECT activity FROM devices WHERE id = @id",
+			).get({
 				id: input.id,
 			}) as { activity: string | null } | undefined;
 			if (!row) throw new ApiError("NOT_FOUND");
@@ -289,25 +295,29 @@ export const devices = {
 		writes: ["devices", "deviceFiles", "rekordboxLinks", "conflicts"],
 	})
 		.input(z.object({ id: z.string() }))
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const params = { id: input.id };
-			const alive = statement("SELECT 1 AS x FROM apikey WHERE id = @id").get(
-				params,
-			);
+			const alive = statement(
+				db,
+				"SELECT 1 AS x FROM apikey WHERE id = @id",
+			).get(params);
 			if (alive)
 				throw new ApiError("BAD_REQUEST", { message: "Revoke the key first" });
-			db().transaction(() => {
-				statement("DELETE FROM device_files WHERE device_id = @id").run(params);
-				statement("DELETE FROM rekordbox_links WHERE device_id = @id").run(
+			db.transaction(() => {
+				statement(db, "DELETE FROM device_files WHERE device_id = @id").run(
+					params,
+				);
+				statement(db, "DELETE FROM rekordbox_links WHERE device_id = @id").run(
 					params,
 				);
 				statement(
+					db,
 					"UPDATE conflicts SET state = 'resolved', resolved_at = @now WHERE device_id = @id AND state = 'open'",
 				).run({
 					id: input.id,
 					now: Date.now(),
 				});
-				statement("DELETE FROM devices WHERE id = @id").run(params);
+				statement(db, "DELETE FROM devices WHERE id = @id").run(params);
 			});
 		}),
 
@@ -333,8 +343,9 @@ export const devices = {
 		reads: ["conflicts", "devices", "tracks", "playlists"],
 	})
 		.input(z.object({ state: z.enum(["open", "resolved"]).default("open") }))
-		.query(({ input }) => {
+		.query(({ input, context: { db } }) => {
 			const rows = statement(
+				db,
 				`SELECT c.id, c.device_id AS deviceId, coalesce(d.name, 'Device') AS device, c.entity, c.ref_id AS refId,
 					c.field, c.device_value AS deviceValue, c.hub_value AS hubValue, c.winner, c.at,
 					CASE c.entity WHEN 'track' THEN coalesce(t.title, 'Untitled') ELSE coalesce(p.name, 'Playlist') END AS title,
@@ -363,6 +374,7 @@ export const devices = {
 			}>;
 			const total = (
 				statement(
+					db,
 					"SELECT count(*) AS n FROM conflicts WHERE state = @state",
 				).get({ state: input.state }) as { n: number }
 			).n;
@@ -399,13 +411,14 @@ export const devices = {
 				take: z.enum(["hub", "device"]),
 			}),
 		)
-		.mutation(({ input }) => {
+		.mutation(({ input, context: { db } }) => {
 			const picked = input.conflicts;
 			const ids =
 				"ids" in picked
 					? picked.ids.map(Number).filter(Number.isInteger)
 					: (
 							statement(
+								db,
 								"SELECT id FROM conflicts WHERE state = 'open' ORDER BY id",
 							).all() as {
 								id: number;
@@ -413,7 +426,7 @@ export const devices = {
 						)
 							.map((row) => row.id)
 							.filter((id) => !picked.except.includes(String(id)));
-			return resolveConflicts(ids, input.take);
+			return resolveConflicts(db, ids, input.take);
 		}),
 };
 

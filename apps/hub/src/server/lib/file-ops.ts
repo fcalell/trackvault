@@ -3,7 +3,7 @@ import { safeJoin } from "@trackvault/core/paths";
 import { changes, type files } from "../../schema/index.ts";
 import { bumpVersion, notifyChanged } from "../services/library.ts";
 import { type BatchInfo, ensureBatch } from "./changes.ts";
-import { db } from "./db.ts";
+import type { Db } from "./db.ts";
 import { moveFile, pathExists } from "./quarantine.ts";
 import { inserter, statement } from "./raw.ts";
 
@@ -43,6 +43,7 @@ export interface MoveResult {
 // flags and the change log together in one transaction per 200. A move whose source
 // is gone but whose target is there is taken as done (a job resumed after a stop).
 export async function moveTracked(
+	db: Db,
 	root: string,
 	moves: readonly FileMove[],
 	info: BatchInfo,
@@ -80,10 +81,11 @@ export async function moveTracked(
 		}
 		if (done.length > 0) {
 			let version = 0;
-			db().transaction((tx) => {
-				version = bumpVersion(tx);
+			db.transaction((tx) => {
+				version = bumpVersion(db, tx);
 				const now = new Date();
 				const update = statement(
+					db,
 					"UPDATE files SET path = @path, state = @state, original_path = @original, quarantined_at = @quarantinedAt, error = NULL WHERE id = @id",
 				);
 				for (const move of done) {
@@ -95,7 +97,7 @@ export async function moveTracked(
 						quarantinedAt:
 							move.toState === "quarantined" ? now.getTime() : null,
 					});
-					insertChange({
+					insertChange(db, {
 						entity: "track",
 						entityId: move.trackId,
 						field: "file",
@@ -117,6 +119,7 @@ export async function moveTracked(
 				const trackIds = [...new Set(done.map((move) => move.trackId))];
 				for (const id of trackIds)
 					statement(
+						db,
 						`UPDATE tracks SET issues = (issues & ~${ISSUE.missingFile} & ~${ISSUE.quarantined}) | (CASE
 		WHEN EXISTS (SELECT 1 FROM files WHERE track_id = @id AND state = 'ok') THEN 0
 		WHEN EXISTS (SELECT 1 FROM files WHERE track_id = @id AND state = 'quarantined') THEN ${ISSUE.quarantined}
