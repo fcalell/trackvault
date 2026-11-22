@@ -1,5 +1,5 @@
-import { paginateWindow } from "@fcalell/plugin-api/lib/window";
-import { count, eq, inArray, sql } from "@fcalell/plugin-db/orm";
+import { paginateWindow } from "@slotform/api/lib/window";
+import { count, eq, inArray, sql } from "@slotform/db/orm";
 import { playlistTracks, tracks } from "../../schema/index.ts";
 import type { PlaylistRow, SortColumn } from "../../shared/library.ts";
 import type { StoredSmart } from "../../shared/playlists.ts";

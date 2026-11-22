@@ -1,17 +1,17 @@
 {
-	"extends": "@fcalell/typescript-config/node-tsx.json",
+	"extends": "@slotform/typescript-config/node-tsx.json",
 	"compilerOptions": {
 		"types": ["node"],
 		"paths": {
-			"virtual:stack-procedure": ["./.stack/procedure.ts"]
+			"virtual:slotform-procedure": ["./.slotform/procedure.ts"]
 		},
 		"composite": true,
 		"incremental": true,
 		"noEmit": false,
 		"emitDeclarationOnly": true,
 		"declarationMap": true,
-		"outDir": "./.stack/types",
-		"tsBuildInfoFile": "./.stack/types/tsconfig.worker.tsbuildinfo",
+		"outDir": "./.slotform/types",
+		"tsBuildInfoFile": "./.slotform/types/tsconfig.worker.tsbuildinfo",
 		"erasableSyntaxOnly": true,
 		"verbatimModuleSyntax": true
 	},
@@ -22,7 +22,7 @@
 		"src/server",
 		"scripts",
 		"src/bin",
-		".stack/worker.ts",
-		".stack/procedure.ts"
+		".slotform/worker.ts",
+		".slotform/procedure.ts"
 	]
 }

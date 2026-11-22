@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { eq } from "@fcalell/plugin-db/orm";
+import { eq } from "@slotform/db/orm";
 import { analyzeFile } from "@trackvault/core/analyze";
 import type { InboxDecision } from "@trackvault/core/inbox";
 import { safeJoin } from "@trackvault/core/paths";

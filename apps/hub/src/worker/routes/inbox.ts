@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { selector, z } from "@fcalell/plugin-api/schema";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { selector, z } from "@slotform/api/schema";
 import {
 	and,
 	asc,
@@ -9,7 +9,7 @@ import {
 	inArray,
 	notInArray,
 	type SQL,
-} from "@fcalell/plugin-db/orm";
+} from "@slotform/db/orm";
 import type { InboxDecision } from "@trackvault/core/inbox";
 import { INBOX_PIPELINE } from "@trackvault/core/inbox";
 import { inboxItems, settings as settingsTable } from "../../schema/index.ts";

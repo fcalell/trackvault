@@ -1,8 +1,8 @@
 import { createReadStream } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { and, eq } from "@fcalell/plugin-db/orm";
-import { defineService } from "@fcalell/plugin-node/server";
+import { and, eq } from "@slotform/db/orm";
+import { defineService } from "@slotform/node/server";
 import { isUnderRoot, safeJoin } from "@trackvault/core/paths";
 import { files, inboxItems } from "../../schema/index.ts";
 import { artSize, thumbnail } from "../lib/art.ts";

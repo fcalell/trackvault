@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { z } from "@fcalell/plugin-api/schema";
-import { and, desc, eq, inArray, ne } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { z } from "@slotform/api/schema";
+import { and, desc, eq, inArray, ne } from "@slotform/db/orm";
 import type { TagPatch } from "@trackvault/core/tags";
 import {
 	analysisResults,

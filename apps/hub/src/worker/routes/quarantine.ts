@@ -1,7 +1,7 @@
-import { procedure } from "virtual:stack-procedure";
-import { selectionWhere } from "@fcalell/plugin-api/lib/selection";
-import { selector, z } from "@fcalell/plugin-api/schema";
-import { and, count, desc, eq, inArray, sql } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { chosenWhere } from "@slotform/api/lib/chosen";
+import { selector, z } from "@slotform/api/schema";
+import { and, count, desc, eq, inArray, sql } from "@slotform/db/orm";
 import { batches, files, tracks } from "../../schema/index.ts";
 import purge from "../../server/jobs/purge.ts";
 import restore from "../../server/jobs/restore.ts";
@@ -16,10 +16,10 @@ const pick = selector(z.object({}));
 const chosen = z.object({ files: pick });
 
 // The quarantined files a choice names.
-const chosenWhere = (input: z.infer<typeof chosen>) =>
+const heldWhere = (input: z.infer<typeof chosen>) =>
 	and(
 		held,
-		selectionWhere(input.files, {
+		chosenWhere(input.files, {
 			id: files.id,
 			where: () => undefined,
 		}),
@@ -35,7 +35,7 @@ const idsOf = (input: z.infer<typeof chosen>): number[] =>
 	db()
 		.select({ id: files.id })
 		.from(files)
-		.where(chosenWhere(input))
+		.where(heldWhere(input))
 		.all()
 		.map((row) => row.id);
 
@@ -119,7 +119,7 @@ export const quarantine = {
 					bytes: sql<number>`coalesce(sum(${files.size}), 0)`,
 				})
 				.from(files)
-				.where(chosenWhere(input))
+				.where(heldWhere(input))
 				.get();
 			return { files: row?.files ?? 0, bytes: row?.bytes ?? 0 };
 		}),

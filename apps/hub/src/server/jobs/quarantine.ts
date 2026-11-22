@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray } from "@slotform/db/orm";
 import { files } from "../../schema/index.ts";
 import { openBatch } from "../lib/changes.ts";
 import { db } from "../lib/db.ts";

@@ -1,19 +1,20 @@
-import { defineConfig } from "@fcalell/cli";
-import { api } from "@fcalell/plugin-api";
-import { auth } from "@fcalell/plugin-auth";
-import { db } from "@fcalell/plugin-db";
-import { node } from "@fcalell/plugin-node";
-import { react } from "@fcalell/plugin-react";
-import { reactUi } from "@fcalell/plugin-react-ui";
-import { screens } from "@fcalell/plugin-screens";
-import { vite } from "@fcalell/plugin-vite";
+import { api } from "@slotform/api";
+import { auth } from "@slotform/auth";
+import { defineConfig } from "@slotform/cli";
+import { db } from "@slotform/db";
+import { node } from "@slotform/node";
+import { query } from "@slotform/query";
+import { react } from "@slotform/react";
+import { reactUi } from "@slotform/react-ui";
+import { screens } from "@slotform/screens";
+import { vite } from "@slotform/vite";
 
 export default defineConfig({
 	app: {
 		name: "trackvault",
 		// The hub's stable HTTPS name (a tailnet name in production, e.g.
 		// trackvault.<tailnet>.ts.net): passkeys bind to it. Set TRACKVAULT_DOMAIN
-		// where `stack build` or `stack generate` runs; dev works on localhost.
+		// where `slotform build` or `slotform generate` runs; dev works on localhost.
 		domain: process.env.TRACKVAULT_DOMAIN ?? "trackvault.localhost",
 	},
 	plugins: [
@@ -36,6 +37,7 @@ export default defineConfig({
 			expo: { scheme: "trackvault" },
 		}),
 		api(),
+		query(),
 		vite(),
 		react({ title: "TrackVault", icon: "/mark.svg" }),
 		reactUi({ theme: { defaultMode: "dark" } }),

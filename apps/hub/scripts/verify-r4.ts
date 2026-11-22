@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "@fcalell/plugin-db/orm";
+import { eq } from "@slotform/db/orm";
 import { readEmbeddedCover } from "@trackvault/core/art";
 import { readTags } from "@trackvault/core/tags";
 import { settings, tracks } from "../src/schema/index.ts";

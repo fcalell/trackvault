@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, lt } from "@fcalell/plugin-db/orm";
-import type { ChannelHandle } from "@fcalell/plugin-node/server";
-import { defineService, loadModules } from "@fcalell/plugin-node/server";
+import { and, desc, eq, gt, inArray, lt } from "@slotform/db/orm";
+import type { ChannelHandle } from "@slotform/node/server";
+import { defineService, loadModules } from "@slotform/node/server";
 import { batches, jobs } from "../../schema/index.ts";
 import { type JobView, jobsChannel } from "../../shared/channels.ts";
 import { db } from "../lib/db.ts";

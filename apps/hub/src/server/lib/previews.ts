@@ -1,4 +1,4 @@
-import { sql } from "@fcalell/plugin-db/orm";
+import { sql } from "@slotform/db/orm";
 import { previews } from "../../schema/index.ts";
 import { db } from "./db.ts";
 import { inserter, statement } from "./raw.ts";

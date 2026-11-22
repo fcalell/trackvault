@@ -1,4 +1,4 @@
-import { z } from "@fcalell/plugin-api/schema";
+import { z } from "@slotform/api/schema";
 
 const text = z
 	.string()

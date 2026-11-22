@@ -1,6 +1,6 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Gate } from "@fcalell/plugin-react-ui/components/gate";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Gate } from "@slotform/react-ui/components/gate";
+import { Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { orpc } from "../lib/api.ts";
 import { followRedirect, oauthQuery } from "../lib/oauth.ts";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/connect/organization")({
 });
 
 // Step two of connecting an MCP client, reached only by a member of several organizations
-// or of none: stack skips it for exactly one. Choosing resumes the authorization at consent.
+// or of none: Slotform skips it for exactly one. Choosing resumes the authorization at consent.
 function ConnectOrganization() {
 	const organizations = orpc.auth.organization.list.read();
 	const choose = useMutation(

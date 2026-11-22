@@ -5,8 +5,8 @@
 // "bench/" path prefix, so running it again replaces them. The files do not exist
 // on disk: a scan of a real library root marks them missing.
 import { createHash } from "node:crypto";
-import { getTableColumns, sql } from "@fcalell/plugin-db/orm";
-import { createClient } from "@fcalell/plugin-db/sqlite";
+import { getTableColumns, sql } from "@slotform/db/orm";
+import { createClient } from "@slotform/db/sqlite";
 import { normalizeTrack } from "@trackvault/core/normalize";
 import * as schema from "../src/schema/index.ts";
 import { files, settings, tracks } from "../src/schema/index.ts";

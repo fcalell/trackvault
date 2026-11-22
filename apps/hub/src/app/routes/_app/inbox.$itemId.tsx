@@ -1,14 +1,11 @@
-import {
-	preload,
-	useMutation,
-	useRead,
-} from "@fcalell/plugin-api/tanstack-query";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import { player } from "@fcalell/plugin-react-ui/lib/player";
-import type { ChipMark } from "@fcalell/ui-core/descriptors";
+import { preload } from "@slotform/query/preload";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Section } from "@slotform/react-ui/components/section";
+import { player } from "@slotform/react-ui/lib/player";
+import type { ChipMark } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";
-import type { AppRouter } from "../../../../.stack/worker";
+import type { AppRouter } from "../../../../.slotform/worker";
 import { orpc } from "../../lib/api.ts";
 import { fieldLabel } from "../../lib/changes.ts";
 import {

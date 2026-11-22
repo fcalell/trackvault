@@ -1,9 +1,9 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Banner } from "@fcalell/plugin-react-ui/components/banner";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { type Row, Section } from "@fcalell/plugin-react-ui/components/section";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Banner } from "@slotform/react-ui/components/banner";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { type Row, Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
-import type { AppRouter } from "../../../../.stack/worker";
+import type { AppRouter } from "../../../../.slotform/worker";
 import { ISSUE_LABELS, type IssueFilter } from "../../../shared/library.ts";
 import { orpc } from "../../lib/api.ts";
 import { count } from "../../ui/figures.ts";

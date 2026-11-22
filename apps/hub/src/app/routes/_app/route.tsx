@@ -1,14 +1,8 @@
-import { useRead } from "@fcalell/plugin-api/tanstack-query";
-import { Dock } from "@fcalell/plugin-react-ui/components/dock";
-import {
-	Shell,
-	type ShellGroup,
-} from "@fcalell/plugin-react-ui/components/shell";
-import {
-	audioOutput,
-	connectOutput,
-} from "@fcalell/plugin-react-ui/lib/player";
-import type { PlaceSpec } from "@fcalell/ui-core/descriptors";
+import { useRead } from "@slotform/query/tanstack-query";
+import { Dock } from "@slotform/react-ui/components/dock";
+import { Shell, type ShellGroup } from "@slotform/react-ui/components/shell";
+import { audioOutput, connectOutput } from "@slotform/react-ui/lib/player";
+import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { orpc } from "../../lib/api.ts";
 import { useJobEffects } from "../../lib/jobs-effects.ts";

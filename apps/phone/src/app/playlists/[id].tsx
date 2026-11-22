@@ -1,6 +1,6 @@
-import { Pane } from "@fcalell/plugin-native-ui/components/pane";
-import { Section } from "@fcalell/plugin-native-ui/components/section";
-import { usePlayer } from "@fcalell/plugin-native-ui/lib/player";
+import { Pane } from "@slotform/native-ui/components/pane";
+import { Section } from "@slotform/native-ui/components/section";
+import { usePlayer } from "@slotform/native-ui/lib/player";
 import { useLocalSearchParams } from "expo-router";
 import { orpc } from "../../lib/api";
 import { trackItems } from "../../lib/rows";

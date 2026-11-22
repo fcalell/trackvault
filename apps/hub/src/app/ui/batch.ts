@@ -1,4 +1,4 @@
-import { toast } from "@fcalell/plugin-react-ui/lib/toast";
+import { toast } from "@slotform/react-ui/lib/toast";
 
 // A job that writes a batch is recorded under its own id, so the toast of the act
 // that queued it links to that batch in History.

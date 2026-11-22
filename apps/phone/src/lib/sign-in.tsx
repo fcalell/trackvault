@@ -3,11 +3,11 @@ import {
 	sendEmailOtp,
 	signInWithEmailOtp,
 	useAuthClient,
-} from "@fcalell/plugin-auth/expo";
-import { Button } from "@fcalell/plugin-native-ui/components/button";
-import { Gate } from "@fcalell/plugin-native-ui/components/gate";
-import { Input } from "@fcalell/plugin-native-ui/components/input";
-import { Picker } from "@fcalell/plugin-native-ui/components/picker";
+} from "@slotform/auth/expo";
+import { Button } from "@slotform/native-ui/components/button";
+import { Gate } from "@slotform/native-ui/components/gate";
+import { Input } from "@slotform/native-ui/components/input";
+import { Picker } from "@slotform/native-ui/components/picker";
 import { useState } from "react";
 import { Platform } from "react-native";
 import { client, hubUrl } from "./api";

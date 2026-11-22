@@ -1,4 +1,4 @@
-import { defineService } from "@fcalell/plugin-node/server";
+import { defineService } from "@slotform/node/server";
 import purge from "../jobs/purge.ts";
 import { purgeProviderCache } from "../lib/autotag.ts";
 import { purgeOldPreviews } from "../lib/previews.ts";

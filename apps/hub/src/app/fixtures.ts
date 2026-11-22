@@ -1,6 +1,6 @@
-import type { Snapshots } from "@fcalell/plugin-node/ws";
-import { defineFixtures } from "@fcalell/plugin-screens/fixtures";
-import type { AppRouter } from "../../.stack/worker";
+import type { Snapshots } from "@slotform/node/ws";
+import { defineFixtures } from "@slotform/screens/fixtures";
+import type { AppRouter } from "../../.slotform/worker";
 import type { InboxFilterGroup } from "../shared/acquire.ts";
 import type {
 	jobsChannel,

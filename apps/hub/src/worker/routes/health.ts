@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { z } from "@fcalell/plugin-api/schema";
-import { count, isNotNull } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { z } from "@slotform/api/schema";
+import { count, isNotNull } from "@slotform/db/orm";
 import { binaryAvailable } from "@trackvault/core/exec";
 import { healthChecks } from "../../schema/index.ts";
 import bitrate from "../../server/jobs/bitrate.ts";

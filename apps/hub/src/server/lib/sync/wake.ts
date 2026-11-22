@@ -1,4 +1,4 @@
-import type { ChannelHandle } from "@fcalell/plugin-node/server";
+import type { ChannelHandle } from "@slotform/node/server";
 import type { devicesChannel } from "../../../shared/channels.ts";
 
 type DevicesChannel = ChannelHandle<(typeof devicesChannel)["server"]>;

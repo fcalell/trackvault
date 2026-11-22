@@ -1,11 +1,11 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Button } from "@fcalell/plugin-react-ui/components/button";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
-import { Toolbar } from "@fcalell/plugin-react-ui/components/toolbar";
-import { sheetOf } from "@fcalell/plugin-react-ui/lib/act";
-import type { TableColumn } from "@fcalell/ui-core/descriptors";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Button } from "@slotform/react-ui/components/button";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Section } from "@slotform/react-ui/components/section";
+import { Table } from "@slotform/react-ui/components/table";
+import { Toolbar } from "@slotform/react-ui/components/toolbar";
+import { sheetOf } from "@slotform/react-ui/lib/act";
+import type { TableColumn } from "@slotform/ui-core/descriptors";
 import {
 	createFileRoute,
 	Outlet,
@@ -13,7 +13,7 @@ import {
 	useParams,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import type { AppRouter } from "../../../../.stack/worker";
+import type { AppRouter } from "../../../../.slotform/worker";
 import {
 	WISHLIST_VIEW_LABELS,
 	WISHLIST_VIEWS,

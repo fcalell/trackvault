@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { z } from "@fcalell/plugin-api/schema";
-import { and, asc, count, desc, eq, inArray } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { z } from "@slotform/api/schema";
+import { and, asc, count, desc, eq, inArray } from "@slotform/db/orm";
 import { composeTitle } from "@trackvault/core/normalize";
 import type { NewWant } from "@trackvault/core/wishlist";
 import {

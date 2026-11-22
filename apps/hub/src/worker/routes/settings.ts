@@ -1,9 +1,9 @@
 import { statSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path";
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { z } from "@fcalell/plugin-api/schema";
-import { eq } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { z } from "@slotform/api/schema";
+import { eq } from "@slotform/db/orm";
 import { settings as settingsTable } from "../../schema/index.ts";
 import { db } from "../../server/lib/db.ts";
 import { readSettings } from "../../server/lib/settings.ts";

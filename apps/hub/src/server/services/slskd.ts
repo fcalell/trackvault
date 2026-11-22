@@ -1,7 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
-import { defineService } from "@fcalell/plugin-node/server";
+import { and, eq, inArray } from "@slotform/db/orm";
+import { defineService } from "@slotform/node/server";
 import { safeJoin, sanitizeFilename } from "@trackvault/core/paths";
 import {
 	flattenTransfers,

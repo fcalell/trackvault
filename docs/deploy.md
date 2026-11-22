@@ -2,7 +2,7 @@
 
 One Node 24 process serves the web app, the API, `/sync` for the agents and `/ws`. It needs a
 folder for the database, the music library, a backup folder and, in front of it, TLS.
-It is deployed as a **bundle**: `stack build` writes `apps/hub/dist/` (the web client and
+It is deployed as a **bundle**: `slotform build` writes `apps/hub/dist/` (the web client and
 `server/server.mjs`, the server, the app and every dependency in one file, with the migrations
 and the one native package beside it). The box needs `node` 24 and nothing else of ours: no
 checkout, no install, no CLI. Two ways to run it: **systemd** (recommended: nothing between the
@@ -21,23 +21,21 @@ file, Caddy and Docker files were written but not run there.
 | slskd | Soulseek (optional) | below |
 
 Without ffmpeg the hub still runs: waveforms, analysis and the integrity check report "needs
-ffmpeg". Without fpcalc the acoustic tier of the duplicate check is skipped. pnpm and the stack
+ffmpeg". Without fpcalc the acoustic tier of the duplicate check is skipped. pnpm and the Slotform
 checkout are needed only where the bundle is built (section 2).
 
 ## 2. Build the bundle, copy it to the box
 
-The build happens on a machine with both checkouts side by side and installed (the hub links
-`../stack/...`), which can be your laptop, a CI runner or the box itself. Build on the box's
+The build happens on a machine with the checkout installed (Slotform comes from npm), which can be your laptop, a CI runner or the box itself. Build on the box's
 platform: the bundle keeps `better-sqlite3`'s native addon as the build machine's installed one.
 
 ```bash
-git clone <stack-repo> stack          && (cd stack && pnpm install)
 git clone <trackvault-repo> trackvault && cd trackvault && pnpm install
 # The hub's stable HTTPS name: passkeys bind to it. Set it where the build runs.
 TRACKVAULT_DOMAIN=trackvault.example.com pnpm build     # writes apps/hub/dist/
 ```
 
-`pnpm build` runs `stack build` (client, then the server bundle). It also bundles the scan and
+`pnpm build` runs `slotform build` (client, then the server bundle). It also bundles the scan and
 backup-check worker threads, the job kinds and the two restore tools (every `apps/hub/src/bin/*.ts`).
 `dist/` holds `client/` and `server/` (`server.mjs`, `workers/`, `bin/`, `migrations/`,
 `node_modules/` with only the native addon). Copy it to the box:
@@ -62,7 +60,7 @@ sudo install -m 600 -o root deploy/hub.env.example /etc/trackvault/hub.env   # t
 build elsewhere.)
 
 The node server **fails at start** when any of these is missing, listing them all
-(`stack node: failed to start: the environment is incomplete: Missing env var: ...`):
+(`slotform node: failed to start: the environment is incomplete: Missing env var: ...`):
 
 | Var | Value |
 | --- | --- |
@@ -71,7 +69,7 @@ The node server **fails at start** when any of these is missing, listing them al
 | `APP_URL` | the public origin, `https://trackvault.example.com` (cookies, sign-in links, passkeys, the CORS list) |
 
 Optional: `PORT` (default 8788) and `HOST` (default every interface) move where the server
-listens with no rebuild. Never set `STACK_DEV`. The library folder, backup folder and every other
+listens with no rebuild. Never set `SLOTFORM_DEV`. The library folder, backup folder and every other
 setting are in the app's Settings, not in the environment.
 
 ## 4a. systemd
@@ -80,7 +78,7 @@ setting are in the app's Settings, not in the environment.
 sudo cp deploy/trackvault.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now trackvault
-journalctl -u trackvault -f        # "stack node: listening on ..."; sign-in codes print here when no mail is set up
+journalctl -u trackvault -f        # "slotform node: listening on ..."; sign-in codes print here when no mail is set up
 ```
 
 The unit runs `node dist/server/server.mjs` from `/opt/trackvault` (migrations are applied by the
@@ -91,7 +89,7 @@ and a running job stays `running` so the next start resumes it (every job is saf
 ## 4b. Docker Compose (the alternative)
 
 Use it if you prefer to keep the box clean. The image holds the built `dist/` and nothing else
-(no stack checkout): build the bundle first (section 2, on linux for this image), then the image
+(no install): build the bundle first (section 2, on linux for this image), then the image
 from the repo root. `deploy/compose.yaml` runs the hub and slskd with the folders above mounted at
 the same paths the settings will name.
 

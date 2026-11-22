@@ -1,4 +1,4 @@
-import { sql } from "@fcalell/plugin-db/orm";
+import { sql } from "@slotform/db/orm";
 import {
 	buildTaxonomy,
 	SEED_GENRES,

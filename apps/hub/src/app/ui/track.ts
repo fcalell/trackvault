@@ -1,4 +1,8 @@
-import type { RowItem, TableColumn, Track } from "@fcalell/ui-core/descriptors";
+import type {
+	RowItem,
+	TableColumn,
+	Track,
+} from "@slotform/ui-core/descriptors";
 import type { ListRow } from "../../shared/library.ts";
 import { age, bitrate, bpm, duration } from "./figures.ts";
 

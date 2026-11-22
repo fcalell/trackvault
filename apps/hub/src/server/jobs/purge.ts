@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray, lt } from "@slotform/db/orm";
 import { files, tracks, trackTombstones } from "../../schema/index.ts";
 import { db } from "../lib/db.ts";
 import { acquireFs } from "../lib/fs-lock.ts";

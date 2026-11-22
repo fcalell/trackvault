@@ -1,8 +1,8 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { type Row, Section } from "@fcalell/plugin-react-ui/components/section";
-import type { IconName } from "@fcalell/ui-core/descriptors";
-import type { Tone } from "@fcalell/ui-core/tokens";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { type Row, Section } from "@slotform/react-ui/components/section";
+import type { IconName } from "@slotform/ui-core/descriptors";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { createFileRoute } from "@tanstack/react-router";
 import type { JobView } from "../../../shared/channels.ts";
 import { orpc } from "../../lib/api.ts";

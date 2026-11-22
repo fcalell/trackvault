@@ -1,6 +1,6 @@
-import { z } from "@fcalell/plugin-api/schema";
-import { createWsClient } from "@fcalell/plugin-node/client";
-import { defineChannel } from "@fcalell/plugin-node/ws";
+import { z } from "@slotform/api/schema";
+import { createWsClient } from "@slotform/node/client";
+import { defineChannel } from "@slotform/node/ws";
 import type { Logger } from "../log.ts";
 
 // Mirrors the hub's `src/shared/channels.ts` `library` channel (same name, same

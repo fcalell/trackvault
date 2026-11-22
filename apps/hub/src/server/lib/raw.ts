@@ -1,5 +1,5 @@
-import type { SQLiteTable } from "@fcalell/plugin-db/orm";
-import { getTableColumns, getTableName } from "@fcalell/plugin-db/orm";
+import type { SQLiteTable } from "@slotform/db/orm";
+import { getTableColumns, getTableName } from "@slotform/db/orm";
 import { db } from "./db.ts";
 
 export interface Statement {

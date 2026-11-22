@@ -1,5 +1,5 @@
-import { createWsClient } from "@fcalell/plugin-node/client";
-import { channelRead } from "@fcalell/plugin-node/live";
+import { createWsClient } from "@slotform/node/client";
+import { channelRead } from "@slotform/node/live";
 import {
 	type JobView,
 	jobsChannel,

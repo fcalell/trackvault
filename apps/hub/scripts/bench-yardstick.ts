@@ -52,7 +52,7 @@ async function main(): Promise<void> {
 	const size = Math.max(1, num("workers", Math.min(4, cpus().length)));
 	const limit = num("limit", Number.POSITIVE_INFINITY);
 
-	const { createClient } = await import("@fcalell/plugin-db/sqlite");
+	const { createClient } = await import("@slotform/db/sqlite");
 	const schema = await import("../src/schema/index.ts");
 	const file = process.env.DB_FILE;
 	if (!file) throw new Error("DB_FILE is not set");

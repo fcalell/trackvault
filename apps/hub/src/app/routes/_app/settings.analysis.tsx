@@ -1,6 +1,6 @@
-import { preload } from "@fcalell/plugin-api/tanstack-query";
-import { Form } from "@fcalell/plugin-react-ui/components/form";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
+import { preload } from "@slotform/query/preload";
+import { Form } from "@slotform/react-ui/components/form";
+import { Pane } from "@slotform/react-ui/components/pane";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	ANALYSIS_WINDOW_LABELS,

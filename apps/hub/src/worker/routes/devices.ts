@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { selector, z } from "@fcalell/plugin-api/schema";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { selector, z } from "@slotform/api/schema";
 import { resolveConflicts } from "../../server/lib/conflicts.ts";
 import { db } from "../../server/lib/db.ts";
 import { statement } from "../../server/lib/raw.ts";

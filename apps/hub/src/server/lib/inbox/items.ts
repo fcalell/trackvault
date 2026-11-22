@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, desc, eq, inArray } from "@slotform/db/orm";
 import type { InboxStepId, StepResult } from "@trackvault/core/inbox";
 import {
 	composeTitle,

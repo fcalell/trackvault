@@ -10,13 +10,13 @@ import {
 	sqliteTable,
 	text,
 	uniqueIndex,
-} from "@fcalell/plugin-db/orm";
+} from "@slotform/db/orm";
 
-export * from "@fcalell/plugin-auth/schema";
-export * from "@fcalell/plugin-auth/schema/devices";
-export * from "@fcalell/plugin-auth/schema/oauth";
-export * from "@fcalell/plugin-auth/schema/organization";
-export * from "@fcalell/plugin-auth/schema/passkey";
+export * from "@slotform/auth/schema";
+export * from "@slotform/auth/schema/devices";
+export * from "@slotform/auth/schema/oauth";
+export * from "@slotform/auth/schema/organization";
+export * from "@slotform/auth/schema/passkey";
 
 // The issue bits the library can be filtered by (core/issues), each with a partial index.
 const ISSUE_BITS = [

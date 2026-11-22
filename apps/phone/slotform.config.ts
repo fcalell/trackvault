@@ -1,11 +1,12 @@
-import { defineConfig } from "@fcalell/cli";
-import { api } from "@fcalell/plugin-api";
-import { expo } from "@fcalell/plugin-expo";
-import { nativeUi } from "@fcalell/plugin-native-ui";
+import { api } from "@slotform/api";
+import { defineConfig } from "@slotform/cli";
+import { expo } from "@slotform/expo";
+import { nativeUi } from "@slotform/native-ui";
+import { query } from "@slotform/query";
 
 // The phone has no backend of its own: it is a client of the hub (`api({ server })`), whose
-// router type `.stack/server.ts` exports and whose schema `stack generate` copies in. Run
-// `stack generate` in the hub first.
+// router type `.slotform/server.ts` exports and whose schema `slotform generate` copies in. Run
+// `slotform generate` in the hub first.
 export default defineConfig({
 	app: {
 		name: "trackvault",
@@ -13,6 +14,7 @@ export default defineConfig({
 	},
 	plugins: [
 		api({ server: "../hub" }),
+		query(),
 		expo({
 			scheme: "trackvault",
 			configPlugins: [

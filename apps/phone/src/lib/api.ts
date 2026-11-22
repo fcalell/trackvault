@@ -1,11 +1,11 @@
-import { createClient } from "@fcalell/plugin-api/client";
-import { createApiQueryUtils } from "@fcalell/plugin-api/tanstack-query";
-import type { AppRouter } from "../../.stack/server";
+import { createClient } from "@slotform/api/client";
+import { createApiQueryUtils } from "@slotform/query/tanstack-query";
+import type { AppRouter } from "../../.slotform/server";
 import { authClient } from "./auth";
 import { hub } from "./hub";
 
-// The hub's router type (`stack generate` writes `.stack/server.ts` from the `server`
-// option of `nativeUi()`): no hub code enters the bundle. After a hub route changes, run
+// The hub's router type (`slotform generate` writes `.slotform/server.ts` from the `server`
+// option of `api()`): no hub code enters the bundle. After a hub route changes, run
 // `pnpm --filter hub check-types` first (the phone depends on `hub` in the workspace, so
 // `pnpm check` builds the hub before the phone).
 export type { AppRouter };

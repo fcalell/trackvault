@@ -1,6 +1,6 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { eq, min } from "@fcalell/plugin-db/orm";
+import { eq, min } from "@slotform/db/orm";
 import { safeJoin } from "@trackvault/core/paths";
 import { files } from "../../schema/index.ts";
 import { db } from "../lib/db.ts";

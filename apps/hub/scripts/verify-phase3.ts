@@ -1,15 +1,15 @@
 // Checks what Phase 2 shipped against the real hub, through its real procedures and jobs.
 // Start the seeded hub, then run this against its URL:
-//   pnpm exec stack screens serve            (prints the URL)
+//   pnpm exec slotform screens serve            (prints the URL)
 //   node scripts/verify-phase3.ts <url>
 // It prints PASS, FAIL or NOT RUN per behaviour and exits 1 on any FAIL. It runs the fake
 // slskd (scripts/fake-slskd.ts) as a child and stops it at the end.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { createClient } from "@fcalell/plugin-api/client";
+import { createClient } from "@slotform/api/client";
 import { decodeBudgetMs } from "@trackvault/core/audio";
-import type { AppRouter } from "../.stack/worker";
+import type { AppRouter } from "../.slotform/worker";
 import { windowSecOf } from "../src/shared/intelligence.ts";
 
 const url = process.argv[2];

@@ -11,7 +11,7 @@ It is plain Node 24 TypeScript, run from source. There is no build step. The pro
 ## Requirements
 
 - Node 24 or newer (`node --version`). Node runs the `.ts` files directly.
-- The repo checkout with dependencies installed once (`pnpm install` at the repo root). The agent needs the checkout beside it: `packages/core` and the stack plugins it links.
+- The repo checkout with dependencies installed once (`pnpm install` at the repo root). The agent needs the checkout beside it: `packages/core` and the Slotform plugins it links.
 - A device key from the hub (Devices page): it looks like `stk_...`. One key per machine; revoking it in the hub cuts the machine off.
 
 ## Commands

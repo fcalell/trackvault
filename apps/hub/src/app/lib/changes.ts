@@ -1,4 +1,4 @@
-import type { TableColumn } from "@fcalell/ui-core/descriptors";
+import type { TableColumn } from "@slotform/ui-core/descriptors";
 import { trackTitle } from "../ui/track.ts";
 
 // The tags a person names in words, for a table of changes.

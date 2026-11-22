@@ -1,5 +1,5 @@
-import { desc, eq } from "@fcalell/plugin-db/orm";
-import type { ChannelHandle } from "@fcalell/plugin-node/server";
+import { desc, eq } from "@slotform/db/orm";
+import type { ChannelHandle } from "@slotform/node/server";
 import { composeTitle } from "@trackvault/core/normalize";
 import { downloads, wishlist } from "../../schema/index.ts";
 import type { TransferView, transfersChannel } from "../../shared/channels.ts";

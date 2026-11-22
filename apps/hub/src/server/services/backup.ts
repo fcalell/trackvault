@@ -1,5 +1,5 @@
-import { and, eq, gte } from "@fcalell/plugin-db/orm";
-import { defineService } from "@fcalell/plugin-node/server";
+import { and, eq, gte } from "@slotform/db/orm";
+import { defineService } from "@slotform/node/server";
 import { jobs } from "../../schema/index.ts";
 import backup from "../jobs/backup.ts";
 import { lastDue } from "../lib/backup/schedule.ts";

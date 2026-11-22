@@ -1,9 +1,9 @@
-import { BarChart } from "@fcalell/plugin-react-ui/components/bar-chart";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { type Row, Section } from "@fcalell/plugin-react-ui/components/section";
-import { Stats } from "@fcalell/plugin-react-ui/components/stats";
+import { BarChart } from "@slotform/react-ui/components/bar-chart";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { type Row, Section } from "@slotform/react-ui/components/section";
+import { Stats } from "@slotform/react-ui/components/stats";
 import { createFileRoute } from "@tanstack/react-router";
-import type { AppRouter } from "../../../../.stack/worker";
+import type { AppRouter } from "../../../../.slotform/worker";
 import { orpc } from "../../lib/api.ts";
 import { count } from "../../ui/figures.ts";
 import { trackRow } from "../../ui/track.ts";

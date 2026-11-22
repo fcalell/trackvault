@@ -1,4 +1,4 @@
-import { eq, inArray } from "@fcalell/plugin-db/orm";
+import { eq, inArray } from "@slotform/db/orm";
 import { alreadyInLibrary } from "@trackvault/core/ranking";
 import {
 	buildQueries,

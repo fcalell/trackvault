@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { z } from "@fcalell/plugin-api/schema";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { z } from "@slotform/api/schema";
 import {
 	and,
 	asc,
@@ -12,7 +12,7 @@ import {
 	isNotNull,
 	isNull,
 	like,
-} from "@fcalell/plugin-db/orm";
+} from "@slotform/db/orm";
 import { batches, changes, playlists, tracks } from "../../schema/index.ts";
 import undo from "../../server/jobs/undo.ts";
 import { db } from "../../server/lib/db.ts";

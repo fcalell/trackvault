@@ -1,7 +1,7 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
-import type { StatusMark, TableColumn } from "@fcalell/ui-core/descriptors";
-import type { AppRouter } from "../../../.stack/worker";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Table } from "@slotform/react-ui/components/table";
+import type { StatusMark, TableColumn } from "@slotform/ui-core/descriptors";
+import type { AppRouter } from "../../../.slotform/worker";
 import { MATCH, TRANSFER_STATE } from "../ui/acquire.ts";
 import { duration, size } from "../ui/figures.ts";
 import { trackTitle } from "../ui/track.ts";

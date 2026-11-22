@@ -1,4 +1,4 @@
-import { invalidateForWrites } from "@fcalell/plugin-api/query-invalidation";
+import { invalidateForWrites } from "@slotform/api/query-invalidation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { libraryChannel } from "../../shared/channels.ts";

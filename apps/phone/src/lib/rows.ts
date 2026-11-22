@@ -1,4 +1,4 @@
-import type { RowItem } from "@fcalell/plugin-native-ui/components/section";
+import type { RowItem } from "@slotform/native-ui/components/section";
 import { duration, trackFacts } from "./format";
 import { type Playable, playFrom } from "./play";
 

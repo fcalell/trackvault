@@ -1,4 +1,4 @@
-import { sheetOf } from "@fcalell/plugin-native-ui/lib/act";
+import { sheetOf } from "@slotform/native-ui/lib/act";
 import { orpc } from "./api";
 
 /** The "heard it in a club" quick add: a pane act that opens a sheet over `wishlist.add`. */

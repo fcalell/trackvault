@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { eq } from "@fcalell/plugin-db/orm";
+import { eq } from "@slotform/db/orm";
 import {
 	audioKey,
 	BufferSource,

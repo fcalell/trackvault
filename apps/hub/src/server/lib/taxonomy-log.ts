@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "@fcalell/plugin-db/orm";
+import { sql } from "@slotform/db/orm";
 import {
 	artistAliases,
 	changes,

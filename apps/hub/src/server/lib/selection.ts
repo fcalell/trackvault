@@ -1,5 +1,5 @@
-import type { Selector } from "@fcalell/plugin-api/schema";
-import { and, eq, inArray, sql } from "@fcalell/plugin-db/orm";
+import type { Selector } from "@slotform/api/schema";
+import { and, eq, inArray, sql } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import { files, tracks } from "../../schema/index.ts";
 import { db } from "./db.ts";

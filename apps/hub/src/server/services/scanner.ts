@@ -1,6 +1,6 @@
 import { type FSWatcher, watch } from "node:fs";
 import { sep } from "node:path";
-import { defineService } from "@fcalell/plugin-node/server";
+import { defineService } from "@slotform/node/server";
 import { AUDIO_EXTENSIONS } from "@trackvault/core/tags";
 import scan, { type ScanPayload } from "../jobs/scan.ts";
 import { isInboxPath } from "../lib/inbox/paths.ts";

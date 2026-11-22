@@ -1,14 +1,11 @@
-import {
-	preload,
-	useMutation,
-	useRead,
-} from "@fcalell/plugin-api/tanstack-query";
-import { ActionBar } from "@fcalell/plugin-react-ui/components/action-bar";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
-import { sheetOf } from "@fcalell/plugin-react-ui/lib/act";
-import type { Picked, TableColumn } from "@fcalell/ui-core/descriptors";
+import { preload } from "@slotform/query/preload";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { ActionBar } from "@slotform/react-ui/components/action-bar";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Section } from "@slotform/react-ui/components/section";
+import { Table } from "@slotform/react-ui/components/table";
+import { sheetOf } from "@slotform/react-ui/lib/act";
+import type { Picked, TableColumn } from "@slotform/ui-core/descriptors";
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import type { PlaylistRow } from "../../../shared/library.ts";

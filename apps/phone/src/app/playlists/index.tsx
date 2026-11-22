@@ -1,6 +1,6 @@
-import { Pane } from "@fcalell/plugin-native-ui/components/pane";
-import type { RowItem } from "@fcalell/plugin-native-ui/components/section";
-import { Section } from "@fcalell/plugin-native-ui/components/section";
+import { Pane } from "@slotform/native-ui/components/pane";
+import type { RowItem } from "@slotform/native-ui/components/section";
+import { Section } from "@slotform/native-ui/components/section";
 import { orpc } from "../../lib/api";
 import type { TreeRow } from "../../lib/types";
 

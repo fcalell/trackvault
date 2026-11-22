@@ -1,5 +1,5 @@
-import { useRead } from "@fcalell/plugin-api/tanstack-query";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
+import { useRead } from "@slotform/query/tanstack-query";
+import { Section } from "@slotform/react-ui/components/section";
 import { useEffect } from "react";
 import { orpc } from "./api.ts";
 

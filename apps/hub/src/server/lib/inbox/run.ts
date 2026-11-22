@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray } from "@slotform/db/orm";
 import { applyOutcome, type InboxItem, nextStep } from "@trackvault/core/inbox";
 import { inboxItems } from "../../../schema/index.ts";
 import { db } from "../db.ts";

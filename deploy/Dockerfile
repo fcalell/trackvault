@@ -1,5 +1,5 @@
 # The image holds the built bundle (`apps/hub/dist`: client/ and server/) and nothing else:
-# no stack checkout, no install, no CLI. Build it where stack is checked out and installed
+# no install, no CLI. Build it where the repo is installed
 # (the bundle is the build machine's platform: build on the box's, linux for this image),
 # then build the image from the repo root:
 #   TRACKVAULT_DOMAIN=trackvault.example.com pnpm build

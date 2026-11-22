@@ -1,8 +1,8 @@
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { selectionWhere } from "@fcalell/plugin-api/lib/selection";
-import { selector, z } from "@fcalell/plugin-api/schema";
-import { count, inArray } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { chosenWhere } from "@slotform/api/lib/chosen";
+import { selector, z } from "@slotform/api/schema";
+import { count, inArray } from "@slotform/db/orm";
 import { binaryAvailable } from "@trackvault/core/exec";
 import { tags, tracks, trackTags } from "../../schema/index.ts";
 import analyse from "../../server/jobs/analyse.ts";
@@ -77,7 +77,7 @@ export const bulk = {
 							query: prepareQuery(database, input.tracks.query, version),
 						}
 					: input.tracks;
-			const where = selectionWhere(selection, {
+			const where = chosenWhere(selection, {
 				id: tracks.id,
 				where: libraryWhere,
 			});

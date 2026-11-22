@@ -1,7 +1,7 @@
 import {
 	type EntityName,
 	invalidateForWrites,
-} from "@fcalell/plugin-api/query-invalidation";
+} from "@slotform/api/query-invalidation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { jobsChannel } from "../../shared/channels.ts";

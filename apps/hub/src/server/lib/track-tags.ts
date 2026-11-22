@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray } from "@slotform/db/orm";
 import { changes, tags, trackTags } from "../../schema/index.ts";
 import type { BatchInfo } from "./changes.ts";
 import type { Tx } from "./db.ts";

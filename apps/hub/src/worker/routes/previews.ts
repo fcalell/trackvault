@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { z } from "@fcalell/plugin-api/schema";
-import { asc, count, desc, eq } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { z } from "@slotform/api/schema";
+import { asc, count, desc, eq } from "@slotform/db/orm";
 import { jobs, previews as previewsTable, tracks } from "../../schema/index.ts";
 import { db } from "../../server/lib/db.ts";
 import { toView } from "../../server/services/jobs.ts";

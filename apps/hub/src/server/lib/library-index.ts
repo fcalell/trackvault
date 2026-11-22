@@ -1,4 +1,4 @@
-import { ftsQuery } from "@fcalell/plugin-db/orm";
+import { ftsQuery } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import type { LibraryEntry, LibraryIndex } from "@trackvault/core/ranking";
 import { statement } from "./raw.ts";

@@ -8,7 +8,7 @@
 // database is open in another process. The backup is unpacked beside the target and
 // checked (integrity_check, tables) before anything is replaced; the database it
 // replaces is moved to `<db>.pre-restore-<time>`, never deleted. Start the hub
-// afterwards: `stack db apply` brings an older backup up to the current schema.
+// afterwards: `slotform db apply` brings an older backup up to the current schema.
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseBackupName } from "@trackvault/core/backup";

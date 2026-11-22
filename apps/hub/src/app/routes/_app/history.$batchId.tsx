@@ -1,10 +1,7 @@
-import {
-	preload,
-	useMutation,
-	useRead,
-} from "@fcalell/plugin-api/tanstack-query";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
+import { preload } from "@slotform/query/preload";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Table } from "@slotform/react-ui/components/table";
 import { createFileRoute } from "@tanstack/react-router";
 import { orpc } from "../../lib/api.ts";
 import { STORED_CHANGE_COLUMNS, STORED_CHANGE_ROW } from "../../lib/changes.ts";

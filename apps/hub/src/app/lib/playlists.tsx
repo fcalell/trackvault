@@ -1,10 +1,10 @@
-import { useMutation, useRead } from "@fcalell/plugin-api/tanstack-query";
-import { Input } from "@fcalell/plugin-react-ui/components/input";
-import { type Row, Section } from "@fcalell/plugin-react-ui/components/section";
-import type { PlaceSpec } from "@fcalell/ui-core/descriptors";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { Input } from "@slotform/react-ui/components/input";
+import { type Row, Section } from "@slotform/react-ui/components/section";
+import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { skipToken } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import type { AppRouter } from "../../../.stack/worker";
+import type { AppRouter } from "../../../.slotform/worker";
 import type { PlaylistSource } from "../../server/lib/playlist-selection.ts";
 import { namedBatch } from "../ui/batch.ts";
 import { bpm, count } from "../ui/figures.ts";

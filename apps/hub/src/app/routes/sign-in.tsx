@@ -1,8 +1,5 @@
-import {
-	useMutation,
-	useQueryClient,
-} from "@fcalell/plugin-api/tanstack-query";
-import { Gate } from "@fcalell/plugin-react-ui/components/gate";
+import { useMutation, useQueryClient } from "@slotform/query/tanstack-query";
+import { Gate } from "@slotform/react-ui/components/gate";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { orpc } from "../lib/api.ts";

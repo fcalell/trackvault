@@ -6,7 +6,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "@fcalell/plugin-db/orm";
+import { eq } from "@slotform/db/orm";
 import { rules, settings } from "../src/schema/index.ts";
 import bitrate from "../src/server/jobs/bitrate.ts";
 import dedupe from "../src/server/jobs/dedupe.ts";

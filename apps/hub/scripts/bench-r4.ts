@@ -2,7 +2,7 @@
 //   DB_FILE=... node scripts/bench-r4.ts [--augment]
 // `--augment` gives the synthetic tracks energy, loudness and plays first (the seed
 // leaves them empty); run it on a scratch copy.
-import { createClient } from "@fcalell/plugin-db/sqlite";
+import { createClient } from "@slotform/db/sqlite";
 import * as schema from "../src/schema/index.ts";
 import { listPage } from "../src/server/lib/library-query.ts";
 import { mixTracks, suggestAfter } from "../src/server/lib/sets.ts";

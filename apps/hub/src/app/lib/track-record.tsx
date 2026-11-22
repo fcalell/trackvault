@@ -1,16 +1,16 @@
-import { useMutation, useRead } from "@fcalell/plugin-api/tanstack-query";
-import { Card } from "@fcalell/plugin-react-ui/components/card";
-import { Form } from "@fcalell/plugin-react-ui/components/form";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Picker } from "@fcalell/plugin-react-ui/components/picker";
-import { type Row, Section } from "@fcalell/plugin-react-ui/components/section";
-import { Text } from "@fcalell/plugin-react-ui/components/text";
-import { Waveform } from "@fcalell/plugin-react-ui/components/waveform";
+import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { Card } from "@slotform/react-ui/components/card";
+import { Form } from "@slotform/react-ui/components/form";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Picker } from "@slotform/react-ui/components/picker";
+import { type Row, Section } from "@slotform/react-ui/components/section";
+import { Text } from "@slotform/react-ui/components/text";
+import { Waveform } from "@slotform/react-ui/components/waveform";
 import {
 	player,
 	usePlayer,
 	usePlayerTime,
-} from "@fcalell/plugin-react-ui/lib/player";
+} from "@slotform/react-ui/lib/player";
 import { useQuery } from "@tanstack/react-query";
 import { ISSUE } from "@trackvault/core/issues";
 import { use } from "react";

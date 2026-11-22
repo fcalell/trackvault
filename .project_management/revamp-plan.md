@@ -1,9 +1,9 @@
 # TrackVault Revamp — Plan
 
-What it's for: `vision.md`. This file covers how: architecture on `@fcalell/stack`, performance design, data model, UI, phases, stack gaps and open decisions.
+What it's for: `vision.md`. This file covers how: architecture on Slotform (`@slotform/*`), performance design, data model, UI, phases, Slotform gaps and open decisions.
 
 Ground rules (from the owner):
-- A full move to stack. No backwards compatibility, no tests, code directly.
+- A full move to Slotform. No backwards compatibility, no tests, code directly.
 - Old code is a reference only: rewrite everything.
 - Performance is the top priority.
 
@@ -11,13 +11,13 @@ Ground rules (from the owner):
 
 | Today | Revamp |
 |---|---|
-| Electron app, SolidJS, Kobalte, TanStack Solid | Stack app: `node()` target, React + `reactUi()` roster, served by the hub and opened in any browser |
+| Electron app, SolidJS, Kobalte, TanStack Solid | Slotform app: `node()` target, React + `reactUi()` roster, served by the hub and opened in any browser |
 | Hand-wired Hono + oRPC over Electron IPC | `api()` procedures with `reads`/`writes` (cache invalidation for free) |
 | Drizzle + better-sqlite3, two DBs (library and desktop) | `db({ dialect: "sqlite" })` on the hub. The local-only half moves to the agent's own state |
 | `node-id3` (MP3 only) + `music-metadata` | One tag layer for MP3/AIFF/WAV/FLAC/M4A (read and write) |
 | Scan reads files one at a time on the request thread, so rescans block | Worker-thread pool, incremental by stat, file watcher, durable jobs with live progress |
 | Dedupe compares every track with every other (O(n²)), with bigram similarity | Tiered: hash → fingerprint (LSH) → fuzzy with blocking. Roughly O(n) |
-| The UI holds every track, the table isn't windowed | Server-side search, sort and filter behind stack's windowed pagination (built in stack, §4), live updates over WS |
+| The UI holds every track, the table isn't windowed | Server-side search, sort and filter behind Slotform's windowed pagination (built in Slotform, §4), live updates over WS |
 | Bitrate threshold setting ignored, `check-types \|\| true` | Gone with the rewrite. `pnpm check` is the real gate |
 
 Ideas worth keeping from the old code:
@@ -33,7 +33,7 @@ Ideas worth keeping from the old code:
            browser (any PC / phone)
                     │  https (LAN or Tailscale)
 ┌───────────────────▼─────────────────────────────── homelab ──┐
-│ hub: stack app, node() target                                 │
+│ hub: Slotform app, node() target                              │
 │  ├─ worker: oRPC procedures, auth, MCP                        │
 │  ├─ services: jobs · scanner/watcher · analyzer · media       │
 │  │            · sync (/sync + ws) · slskd bridge              │
@@ -48,11 +48,11 @@ Ideas worth keeping from the old code:
      Rekordbox bridge (master.db, ANLZ)
 ```
 
-- **Hub** = the stack app. It is the only writer of the DB and the files.
-- **Hosting:** the hub is one Node 24 process (`node .stack/server.ts`), with slskd beside it.
+- **Hub** = the Slotform app. It is the only writer of the DB and the files.
+- **Hosting:** the hub is one Node 24 process (`node .slotform/server.ts`), with slskd beside it.
   - The process manager is still open: systemd, Docker or whatever the homelab already runs. Nothing in the app depends on the choice.
   - External binaries (`fpcalc`, `ffmpeg`, `audiowaveform`) are found on `PATH` and checked at startup.
-- **Agent** = a plain Node 24 daemon/CLI in the same repo. It is not a stack app, because it has no UI. It talks to the hub over `/sync` (a `http.mount` endpoint) and a WS channel. On macOS it carries the Rekordbox bridge.
+- **Agent** = a plain Node 24 daemon/CLI in the same repo. It is not a Slotform app, because it has no UI. It talks to the hub over `/sync` (a `http.mount` endpoint) and a WS channel. On macOS it carries the Rekordbox bridge.
 - **Identity:** a track's identity is its **audio-content hash** (the audio frames, tags excluded). Tag edits don't change identity, and moves and renames are detected for free. The hub's `trackId` is a UUID mapped to the hash.
 
 ## 3. Repo layout
@@ -61,8 +61,8 @@ Ideas worth keeping from the old code:
 trackvault/
   pnpm-workspace.yaml
   apps/
-    hub/                         stack consumer
-      stack.config.ts            node, db(sqlite), auth, api, vite, react, reactUi, screens
+    hub/                         Slotform consumer
+      slotform.config.ts        node, db(sqlite), auth, api, vite, react, reactUi, screens
       src/schema/index.ts
       src/worker/routes/*.ts     library, tracks, playlists, tags, quality, organize,
                                  autotag, inbox, downloads, devices, jobs, settings
@@ -78,9 +78,9 @@ trackvault/
   deploy/                        homelab notes and unit/compose files, once hosting is chosen
 ```
 
-All work lands directly on `master` (trackvault) and `master` (stack). There are no feature branches.
+All work lands directly on `master` (trackvault) and `master` (Slotform). There are no feature branches.
 
-The old `.claude/rules/*` and `.knowledge/` (Solid/Electron) are deleted. `CLAUDE.md` imports stack's generated `.stack/guide.md` plus a short TrackVault page.
+The old `.claude/rules/*` and `.knowledge/` (Solid/Electron) are deleted. `CLAUDE.md` imports Slotform's generated `.slotform/guide.md` plus a short TrackVault page.
 
 ## 4. Performance design
 
@@ -99,12 +99,12 @@ The old `.claude/rules/*` and `.knowledge/` (Solid/Electron) are deleted. `CLAUD
 | Bulk tag write of 1k files | background, < 30 s, UI unaffected |
 
 **How:**
-1. **Windowed library read, built in stack.** The library is one paginated procedure. Its input carries search, facets and sort, and SQLite does the work. The client only ever holds the rows near the view.
+1. **Windowed library read, built in Slotform.** The library is one paginated procedure. Its input carries search, facets and sort, and SQLite does the work. The client only ever holds the rows near the view.
    - **Why not load everything into the browser:** it scales to any library size, keeps a constant payload, and gives the same speed over Tailscale as on the LAN for scrolling. The keystroke budget becomes one indexed query, a few ms on the hub plus the round trip.
-   - Stack's current pagination doesn't fit. It is a keyset cursor on `createdAt` only, max 100 rows, loaded by pressing "Show more", and `Table` sorts the loaded rows on the client.
-   - The stack work, done in `fcalell/stack` before R0's library screen (see S1–S6 below):
+   - Slotform's current pagination doesn't fit. It is a keyset cursor on `createdAt` only, max 100 rows, loaded by pressing "Show more", and `Table` sorts the loaded rows on the client.
+   - The Slotform work, done in `fcalell/slotform` before R0's library screen (see S1–S6 below):
 
-   | # | Stack change |
+   | # | Slotform change |
    |---|---|
    | S1 | **Window mode:** `paginated: "window"` answers `{ data, total, offset }` for an `offset` and `limit`. The collection sizes its scroller to `total` and fetches the pages the viewport and overscan cover, wherever the scrollbar is dragged. Rows not loaded yet paint. Pages are cached with eviction past a bound. A filter or sort change is a new key, and the old window stays drawn until the first page lands |
    | S2 | **Sort through the input:** a `Table` over a paginated read sends its header sort into the read's input (`sort: { column, direction }`, typed from the procedure) instead of sorting the loaded rows |
@@ -113,7 +113,7 @@ The old `.claude/rules/*` and `.knowledge/` (Solid/Electron) are deleted. `CLAUD
    | S5 | **Limits:** a per-procedure `maxLimit` (the library uses pages of 200) |
    | S6 | **Selection over a query:** `choose` can hold "all N matching, except these ids". Acts receive `{ ids } \| { query, except }`, so select-all on 50k sends one request |
 
-   - **Live updates:** the `library` channel broadcasts `{ ids, version }` after each write. The client patches loaded rows whose ids it holds and refetches loaded windows when the order or total may have moved. (Stack's channel/cache glue covers this; anything missing joins S1.)
+   - **Live updates:** the `library` channel broadcasts `{ ids, version }` after each write. The client patches loaded rows whose ids it holds and refetches loaded windows when the order or total may have moved. (Slotform's channel/cache glue covers this; anything missing joins S1.)
    - **Payload:** a page holds only the columns the table draws. The full record loads on open.
 2. **SQLite tuning.** WAL, `synchronous=NORMAL`, mmap, an index on every facet column.
    - An FTS5 table (prefix indexes) drives library search, MCP, smart playlists and Soulseek matching.
@@ -234,7 +234,7 @@ A spike in R2 answers these on a throwaway install before anything is written to
 - Finished downloads go to `/inbox`, then the inbox pipeline.
 - A native protocol client is not planned. Reconsider only if slskd blocks something.
 
-## 8. UI (stack roster, judged against Linear)
+## 8. UI (Slotform roster, judged against Linear)
 
 **Sidebar places** (Devices also lists open Rekordbox conflicts):
 
@@ -257,15 +257,15 @@ A spike in R2 answers these on a throwaway install before anything is written to
 - **Duplicates:** groups as bands, with the keeper pre-picked and the reason shown. Merge moves cues, playlists and tags.
 - **Jobs and transfers:** live rows with progress (`Stats`/`Stages`).
 - **Devices:** sync state per device, Rekordbox status (last import/write, version, supported or not).
-- **Player:** a persistent transport with waveform, and keyboard control (space, arrows, J/K). This is a stack gap, see §10.
+- **Player:** a persistent transport with waveform, and keyboard control (space, arrows, J/K). This is a Slotform gap, see §10.
 
 ## 9. Phases
 
 Each phase ends in a usable app at 50k tracks within budget.
 
 **R0 — Foundation**
-0. **Stack first** (in `fcalell/stack`): pagination S1–S6 (§4), the player dock (G1) and the waveform (G2).
-1. Wipe the old code. Set up the workspace and the hub stack app (`node`, `db sqlite`, `auth` passkey for a single owner, `api`, `vite`, `react`, `reactUi`, `screens`).
+0. **Slotform first** (in `fcalell/slotform`): pagination S1–S6 (§4), the player dock (G1) and the waveform (G2).
+1. Wipe the old code. Set up the workspace and the hub Slotform app (`node`, `db sqlite`, `auth` passkey for a single owner, `api`, `vite`, `react`, `reactUi`, `screens`).
 2. `packages/core`: tag IO (MP3 for now, behind a format-agnostic interface), audio hash, normalise.
 3. Hub schema: tracks, files, jobs, changes, settings.
 4. Services:
@@ -295,7 +295,7 @@ Each phase ends in a usable app at 50k tracks within budget.
 9. Dedupe v2 (three tiers) and merge.
 
 **R2 — Playlists, sync, Rekordbox**
-0. **Stack first:** drag and drop (G3) and the device credential (G4).
+0. **Slotform first:** drag and drop (G3) and the device credential (G4).
 1. Playlists: tree, manual with ordering, smart rules.
 2. Agent: pairing, manifest sync, resumable pulls, local watch and upload to the inbox.
 3. Devices UI.
@@ -327,9 +327,9 @@ Each phase ends in a usable app at 50k tracks within budget.
 3. S3/R2 file store.
 4. USB/CDJ export (research).
 
-## 10. Stack gaps
+## 10. Slotform gaps
 
-Decided (D8): each gap is built in `fcalell/stack` (on `master`, following stack's own rules and catalog) before the TrackVault work that needs it. Only the work that needs a gap waits for it.
+Decided (D8): each gap is built in `fcalell/slotform` (on `master`, following Slotform's own rules and catalog) before the TrackVault work that needs it. Only the work that needs a gap waits for it.
 
 | # | Gap | Needed by |
 |---|---|---|
@@ -339,34 +339,39 @@ Decided (D8): each gap is built in `fcalell/stack` (on `master`, following stack
 | G3 | Drag and drop: rows → playlist place, reorder within a playlist | R2 |
 | G4 | Device credential for non-browser clients (agent bearer token / API key). Check native sessions first | R2 |
 | G6 | Table at scale: column show/hide, many columns, keyboard row navigation and actions. Check what `Table` has first | R0 |
-| G7 | SQLite extras in `db()`: FTS5 virtual tables and triggers, pragmas on open. Check whether `stack db generate` keeps hand-written SQL first | R0 |
+| G7 | SQLite extras in `db()`: FTS5 virtual tables and triggers, pragmas on open. Check whether `slotform db generate` keeps hand-written SQL first | R0 |
 | G8 | Server folder browser (choosing the library root on the hub) | R0, with a path field until then |
 
-Landed in stack: S1–S6, G1, G2, G6 (the Table's columns menu, keyboard rows, row act on a key), G7 (`ftsTable`, pragmas) and the device credential (G4). G8 was built in the app (`fs.browse`, owner-only, and a `Sheet` of folder rows in Settings), since it needs no stack part.
+Landed in Slotform: S1–S6, G1, G2, G6 (the Table's columns menu, keyboard rows, row act on a key), G7 (`ftsTable`, pragmas) and the device credential (G4). G8 was built in the app (`fs.browse`, owner-only, and a `Sheet` of folder rows in Settings), since it needs no Slotform part.
 
 Gaps found building the library (R0):
 - `paginateWindow` takes columns only: it cannot order by `collate nocase` or `bm25`, nor join the FTS table, so `tracks.list` builds its own page (ids first, then rows) and keeps `paginated: "window"`, `sort` and `maxLimit` for the client.
-- `stack db generate` swallows drizzle-kit's interactive rename prompt (a column added and another dropped in one table) when there is no TTY, and still writes the FTS migration; it reports "No schema changes". Such a change is made in two steps.
-- The generated `.stack/biome.json` lists `files.includes: ["!src/migrations"]` alone; in an app's `extends` chain it replaces the shared include list and Biome checks 0 files.
+- `slotform db generate` swallows drizzle-kit's interactive rename prompt (a column added and another dropped in one table) when there is no TTY, and still writes the FTS migration; it reports "No schema changes". Such a change is made in two steps.
+- The generated `.slotform/biome.json` lists `files.includes: ["!src/migrations"]` alone; in an app's `extends` chain it replaces the shared include list and Biome checks 0 files.
 - Biome's `useValidAriaRole` flags `<Text role="meta">` (the type role); the app silences it on the line.
 
 Gaps found building R2:
 - A Shell place cannot nest: `PlaceSpec` (ui-core `descriptors.ts`) has `group` and no children, so the playlist tree is flat in the sidebar (the folder path is in the label); only a `Section` row has `children`.
-- `stack db generate` cannot read a `sqliteView(...).as(qb => ...)` in the schema: drizzle-kit fails with `TypeError: query.inlineParams is not a function at ManualViewBuilder.as`, so smart tags use a join in core/smart instead of a view.
+- `slotform db generate` cannot read a `sqliteView(...).as(qb => ...)` in the schema: drizzle-kit fails with `TypeError: query.inlineParams is not a function at ManualViewBuilder.as`, so smart tags use a join in core/smart instead of a view.
 
 Gaps found building R3:
 
-- The nested sidebar (`PlaceSpec.children`) fails the screens floor `inset` when a folder is open: `stack screens test --screen /_app/playlists/\$playlistId --mode light` reports `at 1280px, inset: div[treeitem].gap-gap.min-h-control < div[tree] < div < div "Peak time" x2 measured padding-left 28px, expected ... (nearest: section, 24px)` (also at 1920). The indent is the Shell's own, so the hub cannot fix it.
+- The nested sidebar (`PlaceSpec.children`) fails the screens floor `inset` when a folder is open: `slotform screens test --screen /_app/playlists/\$playlistId --mode light` reports `at 1280px, inset: div[treeitem].gap-gap.min-h-control < div[tree] < div < div "Peak time" x2 measured padding-left 28px, expected ... (nearest: section, 24px)` (also at 1920). The indent is the Shell's own, so the hub cannot fix it.
 
 Gaps found building R4:
-- `scripts/seed-bench.ts` had gone stale against R3's `tracks.codec` (a hub script, not stack): fixed in R4, which also gives the seed plays and loudness.
+- `scripts/seed-bench.ts` had gone stale against R3's `tracks.codec` (a hub script, not Slotform): fixed in R4, which also gives the seed plays and loudness.
 
 Gaps found building R5 (phone), still open:
-- The workspace's global `react`, `@tanstack/react-query` and `@orpc/tanstack-query` overrides point at the web's copies (React 19.3); the phone needs stack's phone copies (React 19.2.3 with React Native 0.85), so `pnpm-workspace.yaml` has `phone>`-scoped overrides, and every phone dependency (`expo-audio` included) is a `link:` to `stack/apps/phone/node_modules`. A fresh stack checkout without `pnpm install` run in stack/apps/phone leaves those links dangling.
+- The workspace has no `overrides`: the web and the phone each list their own `react` (the phone pins the React Native renderer's), and every `@slotform/*` package resolves to one copy from npm (`pnpm install` fails the peer check otherwise).
 - `tsc` on the phone needs `allowImportingTsExtensions` because the hub's declaration references `@trackvault/core` sources by `.ts` path.
 - The phone screens were type-checked and linted only: no emulator is available here (`phone-render.md`, `phone-capture.md` need one), so nothing has been drawn or run, the dock, the lock screen and the sign-in included.
 
-Hosting files (unit/compose) are app work, not a gap: `stack deploy` ships nothing on the node target.
+Gaps found moving to Slotform 0.1.1, still open:
+- The phone does not bundle: `@slotform/auth/expo` imports `@react-native-google-signin/google-signin` and `expo-apple-authentication` dynamically, and Metro resolves every import reachable from the entry, so `expo export` fails without both optional peers. Slotform moves the native helpers to `@slotform/auth/expo/google` and `/expo/apple`.
+- At 1920 the Shell's column draws its switcher region empty when the app has no switcher, and the screens rule `align-dead` fails every hub screen on it (`plugins/react-ui/src/ui/components/shell/index.tsx`, `SWITCHER_REGION`).
+- A track title in a row with a leading checkbox and an end group is clamped with an ellipsis, so the mix name is lost (library and auto-tag-review at 320, inbox at 1920).
+
+Hosting files (unit/compose) are app work, not a gap: `slotform deploy` ships nothing on the node target.
 
 ## 11. Decisions
 
@@ -379,7 +384,7 @@ Hosting files (unit/compose) are app work, not a gap: `stack deploy` ships nothi
 | D5 | Rekordbox write path | **Direct `master.db`** (Rekordbox closed, backed up, version allowlist), XML fallback. Several installs as in §6 |
 | D6 | Users | **Single owner**, one personal organization |
 | D7 | Track identity | **Audio-content hash** |
-| D8 | Stack gaps | **Built in stack first**, including pagination (S1–S6) |
+| D8 | Slotform gaps | **Built in Slotform first**, including pagination (S1–S6) |
 | D9 | Network | LAN plus Tailscale, with a stable HTTPS origin for passkeys |
 | D10 | Hosting | Homelab. Process manager (systemd, Docker…) still open, decided at R0 step 7 |
 | D11 | Branches | Work directly on `master` in both repos |

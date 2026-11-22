@@ -1,4 +1,4 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-	"extends": ["@fcalell/biome-config/shared.json"]
+	"extends": ["@slotform/biome-config/shared.json"]
 }

@@ -1,7 +1,8 @@
-import { preload, useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Form } from "@fcalell/plugin-react-ui/components/form";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
+import { preload } from "@slotform/query/preload";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Form } from "@slotform/react-ui/components/form";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Section } from "@slotform/react-ui/components/section";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { orpc } from "../../lib/api.ts";

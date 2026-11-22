@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray, sql } from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import { batches, changes, files, tracks } from "../../../schema/index.ts";
 import { bumpVersion, notifyChanged } from "../../services/library.ts";

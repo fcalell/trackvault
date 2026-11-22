@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { ApiError } from "@fcalell/plugin-api/error";
-import { selector, z } from "@fcalell/plugin-api/schema";
+import { procedure } from "virtual:slotform-procedure";
+import { ApiError } from "@slotform/api/error";
+import { selector, z } from "@slotform/api/schema";
 import {
 	and,
 	count,
@@ -10,7 +10,7 @@ import {
 	isNotNull,
 	notInArray,
 	type SQL,
-} from "@fcalell/plugin-db/orm";
+} from "@slotform/db/orm";
 import { composeTitle } from "@trackvault/core/normalize";
 import { makeWant } from "@trackvault/core/playlist-import";
 import {

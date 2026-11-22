@@ -1,8 +1,8 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
-import { sheetOf } from "@fcalell/plugin-react-ui/lib/act";
-import type { TableColumn } from "@fcalell/ui-core/descriptors";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Table } from "@slotform/react-ui/components/table";
+import { sheetOf } from "@slotform/react-ui/lib/act";
+import type { TableColumn } from "@slotform/ui-core/descriptors";
 import { createFileRoute } from "@tanstack/react-router";
 import type { PlaylistSource } from "../../../server/lib/playlist-selection.ts";
 import { SMART_HELP, SMART_SORTS } from "../../../shared/playlists.ts";

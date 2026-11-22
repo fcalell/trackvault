@@ -1,4 +1,4 @@
-import type { Run } from "@fcalell/ui-core/descriptors";
+import type { Run } from "@slotform/ui-core/descriptors";
 
 export const duration = (ms: number | null | undefined): string => {
 	if (!ms) return "";

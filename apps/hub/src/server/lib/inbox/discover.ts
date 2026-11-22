@@ -1,4 +1,4 @@
-import { eq, inArray } from "@fcalell/plugin-db/orm";
+import { eq, inArray } from "@slotform/db/orm";
 import { sanitizeFilename } from "@trackvault/core/paths";
 import { devices, inboxItems } from "../../../schema/index.ts";
 import { db } from "../db.ts";

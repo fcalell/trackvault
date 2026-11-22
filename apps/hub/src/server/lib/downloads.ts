@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray } from "@slotform/db/orm";
 import type { SlskdClient } from "@trackvault/core/slskd";
 import { downloads, searchResults, wishlist } from "../../schema/index.ts";
 import { db } from "./db.ts";

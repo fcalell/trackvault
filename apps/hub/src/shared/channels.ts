@@ -1,5 +1,5 @@
-import { z } from "@fcalell/plugin-api/schema";
-import { defineChannel } from "@fcalell/plugin-node/ws";
+import { z } from "@slotform/api/schema";
+import { defineChannel } from "@slotform/node/ws";
 
 export const jobViewSchema = z.object({
 	id: z.string(),

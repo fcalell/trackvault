@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { and, eq, inArray, sql } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray, sql } from "@slotform/db/orm";
 import { refreshFileHash } from "@trackvault/core/hash";
 import { safeJoin } from "@trackvault/core/paths";
 import { type TagPatch, writeTags } from "@trackvault/core/tags";

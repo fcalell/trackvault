@@ -1,4 +1,4 @@
-import { asc, eq } from "@fcalell/plugin-db/orm";
+import { asc, eq } from "@slotform/db/orm";
 import {
 	BUILTIN_RULES,
 	RULE_FIELDS,

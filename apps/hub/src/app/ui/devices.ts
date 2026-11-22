@@ -1,5 +1,5 @@
-import type { Fact, StatusMark } from "@fcalell/ui-core/descriptors";
-import type { AppRouter } from "../../../.stack/worker";
+import type { Fact, StatusMark } from "@slotform/ui-core/descriptors";
+import type { AppRouter } from "../../../.slotform/worker";
 import { count } from "./figures.ts";
 
 export type Device = AppRouter["devices"]["list"]["__output"][number];

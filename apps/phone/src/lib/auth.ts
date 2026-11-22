@@ -1,6 +1,6 @@
-import { type AuthClient, createAuthClient } from "@fcalell/plugin-auth/expo";
+import { type AuthClient, createAuthClient } from "@slotform/auth/expo";
 import * as SecureStore from "expo-secure-store";
-import { cookiePrefix, scheme } from "../../.stack/native-auth";
+import { cookiePrefix, scheme } from "../../.slotform/native-auth";
 import { hub } from "./hub";
 
 // The email-code sign-in's client: it talks to whichever hub the Gate pointed the phone at

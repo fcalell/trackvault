@@ -1,11 +1,11 @@
-// What `stack screens serve` seeds: a small real library, made through the hub's own
+// What `slotform screens serve` seeds: a small real library, made through the hub's own
 // procedures and jobs. A few ffmpeg-made files in a scratch library root, a scan, tags,
 // a playlist, a duplicate pair, a low-bitrate file, a stored preview and an applied edit.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { defineServeSeed } from "@fcalell/plugin-screens/serve";
-import type { AppRouter } from "../../.stack/worker";
+import { defineServeSeed } from "@slotform/screens/serve";
+import type { AppRouter } from "../../.slotform/worker";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

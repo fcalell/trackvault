@@ -1,4 +1,4 @@
-import { defineService } from "@fcalell/plugin-node/server";
+import { defineService } from "@slotform/node/server";
 import {
 	DeviceHello,
 	ExportAck,

@@ -1,5 +1,5 @@
-import { paginateWindow } from "@fcalell/plugin-api/lib/window";
-import { type Selector, z } from "@fcalell/plugin-api/schema";
+import { paginateWindow } from "@slotform/api/lib/window";
+import { type Selector, z } from "@slotform/api/schema";
 import {
 	and,
 	between,
@@ -14,7 +14,7 @@ import {
 	type SQL,
 	type SQLiteColumn,
 	sql,
-} from "@fcalell/plugin-db/orm";
+} from "@slotform/db/orm";
 import { ISSUE } from "@trackvault/core/issues";
 import { tags, trackSearch, tracks, trackTags } from "../../schema/index.ts";
 import {
@@ -247,7 +247,7 @@ const RANK = {
 } as const;
 
 // One window of the library: `limit` rows from `offset` in the order asked, and the
-// total the filter matches (stack's `paginateWindow`: the ids are ordered and paged
+// total the filter matches (Slotform's `paginateWindow`: the ids are ordered and paged
 // alone, then the rows are read by id). A search with no sort ranks by relevance
 // (bm25) over a join of the full-text index; every other order is an index range
 // scan (schema), the id the last tiebreak.

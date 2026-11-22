@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, asc, eq, inArray } from "@slotform/db/orm";
 import {
 	batches,
 	changes,

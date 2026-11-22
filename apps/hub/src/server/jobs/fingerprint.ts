@@ -1,4 +1,4 @@
-import { and, eq, sql } from "@fcalell/plugin-db/orm";
+import { and, eq, sql } from "@slotform/db/orm";
 import { fingerprintFile, fingerprintToBytes } from "@trackvault/core/dedupe";
 import { binaryAvailable } from "@trackvault/core/exec";
 import { safeJoin } from "@trackvault/core/paths";

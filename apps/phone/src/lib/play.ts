@@ -1,5 +1,5 @@
-import { player, windowQueue } from "@fcalell/plugin-native-ui/lib/player";
-import type { Track } from "@fcalell/ui-core/descriptors";
+import { player, windowQueue } from "@slotform/native-ui/lib/player";
+import type { Track } from "@slotform/ui-core/descriptors";
 import { client, hubUrl } from "./api";
 
 // The player streams from the hub, and the system fetches the lock screen's cover from the

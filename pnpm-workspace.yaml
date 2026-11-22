@@ -12,39 +12,6 @@ allowBuilds:
   better-sqlite3: true
   dtrace-provider: false
 
-# The stack checkout is linked, never installed from npm (`link:` in each app's
-# package.json). A `link:` package resolves its own dependencies inside the checkout, so
-# every singleton the app shares with it (React, the router, the query client, the
-# oRPC adapter) is linked to the checkout's physical copy: one module instance and one
-# type identity, which a second install would split in two.
-overrides:
-  react: link:../stack/plugins/react-ui/node_modules/react
-  react-dom: link:../stack/plugins/react-ui/node_modules/react-dom
-  "@types/react": link:../stack/plugins/react-ui/node_modules/@types/react
-  "@types/react-dom": link:../stack/plugins/react-ui/node_modules/@types/react-dom
-  "@tanstack/react-query": link:../stack/plugins/react-ui/node_modules/@tanstack/react-query
-  "@tanstack/react-router": link:../stack/plugins/screens/node_modules/@tanstack/react-router
-  "@orpc/tanstack-query": link:../stack/plugins/react-ui/node_modules/@orpc/tanstack-query
-  "@orpc/client": link:../stack/plugins/api/node_modules/@orpc/client
-  "@orpc/server": link:../stack/plugins/api/node_modules/@orpc/server
-  "@orpc/standard-server-fetch": link:../stack/plugins/screens/node_modules/@orpc/standard-server-fetch
-  "@base-ui/react": link:../stack/plugins/react-ui/node_modules/@base-ui/react
-  tailwindcss: link:../stack/plugins/react-ui/node_modules/tailwindcss
-  "@tailwindcss/vite": link:../stack/plugins/react-ui/node_modules/@tailwindcss/vite
-  vite: link:../stack/plugins/vite/node_modules/vite
-  storybook: link:../stack/plugins/screens/node_modules/storybook
-  "@storybook/addon-a11y": link:../stack/plugins/screens/node_modules/@storybook/addon-a11y
-  "@storybook/addon-vitest": link:../stack/plugins/screens/node_modules/@storybook/addon-vitest
-  "@storybook/react-vite": link:../stack/plugins/screens/node_modules/@storybook/react-vite
-  vitest: link:../stack/plugins/screens/node_modules/vitest
-  "@vitest/browser-playwright": link:../stack/plugins/screens/node_modules/@vitest/browser-playwright
-  msw: link:../stack/plugins/screens/node_modules/msw
-  msw-storybook-addon: link:../stack/plugins/screens/node_modules/msw-storybook-addon
-  playwright: link:../stack/plugins/screens/node_modules/playwright
-  # The phone is a React Native app: its React, renderer, query client and oRPC adapter
-  # are the physical copies stack's own phone app resolves (React 19.2.3 with RN 0.85),
-  # not the web's, so the scoped overrides below beat the global ones above.
-  "phone>react": link:../stack/apps/phone/node_modules/react
-  "phone>@types/react": link:../stack/apps/phone/node_modules/@types/react
-  "phone>@tanstack/react-query": link:../stack/apps/phone/node_modules/@tanstack/react-query
-  "phone>@orpc/tanstack-query": link:../stack/apps/phone/node_modules/@orpc/tanstack-query
+# Slotform is the owner's own release: it installs the day it is published.
+minimumReleaseAgeExclude:
+  - '@slotform/*'

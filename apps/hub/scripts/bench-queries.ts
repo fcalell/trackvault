@@ -3,7 +3,7 @@
 // `--sql` runs the statements of a file first (candidate indexes, on a scratch copy of
 // the database). It reads the database the seed made (`pnpm seed:bench`).
 import { readFileSync } from "node:fs";
-import { createClient } from "@fcalell/plugin-db/sqlite";
+import { createClient } from "@slotform/db/sqlite";
 import * as schema from "../src/schema/index.ts";
 import {
 	type LibraryQuery,

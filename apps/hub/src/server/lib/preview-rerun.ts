@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray } from "@slotform/db/orm";
 import { jobs } from "../../schema/index.ts";
 import type { JobView } from "../../shared/channels.ts";
 import { cancelJob, enqueue } from "../services/jobs.ts";

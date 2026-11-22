@@ -1,6 +1,6 @@
-import { eq, sql } from "@fcalell/plugin-db/orm";
-import type { ChannelHandle } from "@fcalell/plugin-node/server";
-import { defineService } from "@fcalell/plugin-node/server";
+import { eq, sql } from "@slotform/db/orm";
+import type { ChannelHandle } from "@slotform/node/server";
+import { defineService } from "@slotform/node/server";
 import { settings, tracks } from "../../schema/index.ts";
 import { libraryChannel } from "../../shared/channels.ts";
 import { db, type Tx } from "../lib/db.ts";

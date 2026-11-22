@@ -1,6 +1,6 @@
-import type { Selector } from "@fcalell/plugin-api/schema";
-import { z } from "@fcalell/plugin-api/schema";
-import { and, notInArray, sql } from "@fcalell/plugin-db/orm";
+import type { Selector } from "@slotform/api/schema";
+import { z } from "@slotform/api/schema";
+import { and, notInArray, sql } from "@slotform/db/orm";
 import { playlistTracks, tracks } from "../../schema/index.ts";
 import type { StoredSmart } from "../../shared/playlists.ts";
 import { db } from "./db.ts";

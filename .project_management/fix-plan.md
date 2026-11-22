@@ -1,29 +1,29 @@
-# Fix plan: design critique, table grid, stack UI audit
+# Fix plan: design critique, table grid, Slotform UI audit
 
 Sources (all in `review/`):
 - `critique/SUMMARY.md` and its six group reports, plus `CHECKLIST.md`: the design critique of every hub screen at 1920 dark.
 - `board-1-problems.png` and `board-2-fixes.png`: the table-grid problem and its prototypes.
-- `audit/REPORT.md` and its five family reports: the audit of stack's UI from `364a2c5` to `98bd7f7`.
-- `mobbin.md`: stack's components against Mobbin's references, at stack `97af0933`. Every item from it says *Mobbin*.
+- `audit/REPORT.md` and its five family reports: the audit of Slotform's UI from `364a2c5` to `98bd7f7`.
+- `mobbin.md`: Slotform's components against Mobbin's references, at Slotform `97af0933`. Every item from it says *Mobbin*.
 
-The items are checked against stack `97af0933`. The critique and the audit name older lines.
+The items are checked against Slotform `97af0933`. The critique and the audit name older lines.
 
-The owner made every decision below. Where an item says *default*, the owner was not asked and the plan picks the option that follows stack's principles; change it before that phase starts if needed.
+The owner made every decision below. Where an item says *default*, the owner was not asked and the plan picks the option that follows Slotform's principles; change it before that phase starts if needed.
 
-IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a shared design system: no prop, branch or word that exists for one app's use case, and structural fixes over local overrides. Already done: every component prop is in stack's guide (stack `98bd7f7`: `frames.md`, `controls.md`, `content.md` and `blocks.md`, web and native).
+IDs: **K** is Slotform, **T** is TrackVault. The goal for Slotform is that it stays a shared design system: no prop, branch or word that exists for one app's use case, and structural fixes over local overrides. Already done: every component prop is in Slotform's guide (Slotform `98bd7f7`: `frames.md`, `controls.md`, `content.md` and `blocks.md`, web and native).
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
-| List width | The app sets `wide` on a list Pane. `stack screens test` flags a `Table` inside a measured (not `wide`) Pane. No automatic rule. |
+| List width | The app sets `wide` on a list Pane. `slotform screens test` flags a `Table` inside a measured (not `wide`) Pane. No automatic rule. |
 | Table form | 2a + 2b. The grid draws at any desktop width (list rows only on touch or below `tablet`), and a `wide` Pane takes the spare room while the record beside it holds the list width. |
 | Selection bar | Form a, the docked foot (`mobbin.md`): count, Select all and clear at the start, the more menu then the filled primary at the end. It is an `ActionBar` with `chosen` in the Pane's `foot`, given by the route. |
 | Pane widths | `list`, `region-min` and `reading` are in `ch`, so they follow the `size` knob. `dialog`, `popover` and `toast` are a separate decision; breakpoints stay. |
 | Failure forms | Each read fails and retries in its own frame, as `rules.md` says. A place draws no single form over its Sections. |
 | Field rows | Voice 3 changes: in a field-commit row the control stands at its own measure. |
 | Native player | K4.9 is built; K4.12 is deferred. |
-| Player | Composition, not a plugin. The Shell gets a generic `foot` region; the app writes `<Shell foot={<Dock />}>`. Dock, Waveform, `createPlayer` and the queue become neutral roster parts that nothing mounts by default. The `Output` seam exists; the engine is passed in from outside the Shell: the browser's audio element on the web; on native an adapter at `@fcalell/plugin-native-ui/audio/expo`, with `expo-audio` an optional peer. native-ui drops the `expo-audio` dependency and its config plugin. |
+| Player | Composition, not a plugin. The Shell gets a generic `foot` region; the app writes `<Shell foot={<Dock />}>`. Dock, Waveform, `createPlayer` and the queue become neutral roster parts that nothing mounts by default. The `Output` seam exists; the engine is passed in from outside the Shell: the browser's audio element on the web; on native an adapter at `@slotform/native-ui/audio/expo`, with `expo-audio` an optional peer. native-ui drops the `expo-audio` dependency and its config plugin. |
 | Player words | Stay in `Words`, worded neutrally (`playFailed` and the rest). No plugin-owned words. |
 | Player fields | Delete `Track.headers` and `Track.markers`/`Marker` now; re-add neutral marks when cues land. Rename `artwork` to `image`. `meta` is already `line`, which stays. |
 | `server` option | Moves from `nativeUi` to plugin-api, for web and native. plugin-auth exposes "this server has auth" through a slot. |
@@ -42,15 +42,15 @@ IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a 
 | Track record | Waveform first, then Tags. The big cover goes; a compact one stands beside the facts. |
 | BPM and key | Replace the analysis with Essentia (essentia.js, WASM, AGPL). |
 | Conflicts | Two sides only, with a confirm before writing to Rekordbox. No base value and no schema change. |
-| Organization step | Skipped when the user has exactly one organization. Stack does this. |
+| Organization step | Skipped when the user has exactly one organization. Slotform does this. |
 | Settings | One page per area. |
 
-## Stack
+## Slotform
 
 ### K1 Layout and the Table
 - **K1.1** The screens test (`plugin-screens`) fails a screen whose `Table` stands in a measured Pane, naming the route and the Pane. The `wide` documentation is already done.
-- **K1.2 (2a)** Built on stack's local `196b8914`, unpushed. The Table chooses grid or list rows by the input device, not by its own width. It draws the grid at every width from `tablet` up when the pointer is fine. List rows are for coarse pointers or below `tablet`. A narrow container scrolls sideways under the frozen title column, which already exists. This replaces `useWide` and its measure, and takes "the Table's own width" off rule 7's list.
-- **K1.3 (2b)** Built on stack's local `3f4e2b9f`, unpushed. In the Place's row, a `wide` Pane takes all the spare room and the record beside it holds the list width (`w-list`, floor 340). Today the pane before the last holds the list width. The order is fixed by role (the list stays first and wide), and narrow viewports still `cover`.
+- **K1.2 (2a)** Built on Slotform's local `196b8914`, unpushed. The Table chooses grid or list rows by the input device, not by its own width. It draws the grid at every width from `tablet` up when the pointer is fine. List rows are for coarse pointers or below `tablet`. A narrow container scrolls sideways under the frozen title column, which already exists. This replaces `useWide` and its measure, and takes "the Table's own width" off rule 7's list.
+- **K1.3 (2b)** Built on Slotform's local `3f4e2b9f`, unpushed. In the Place's row, a `wide` Pane takes all the spare room and the record beside it holds the list width (`w-list`, floor 340). Today the pane before the last holds the list width. The order is fixed by role (the list stays first and wide), and narrow viewports still `cover`.
 - **K1.4** *Mobbin, changed.* The frozen ground exists. The last frozen cell gets a hairline edge by CSS, and the title's sticky offset is the tick column's width (`left-target`), so scrolled text stops leaking through 4 px. An acts cell rises to body ink on row hover and focus-within.
 - **K1.5** *Default:* the `age` figure width fits the longest relative word the density's `Words` produce ("5 seconds ago", "11 months ago"), measured once from the words, not per app. *Mobbin:* `chip` and `status` columns stand at the short measure. A Table cannot tell a short text from a long one, so an app sets `width: "measure-short"` on a short text column (T2.5).
 - **K1.6** *Mobbin, changed.* The selection bar is form a, the docked foot. It holds:
@@ -109,7 +109,7 @@ IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a 
   - the `PRESSED` selector's dead `[role="gridcell"], [role="row"]` goes.
 - **K4.3** The engine comes through the `Output` seam:
   - the web passes an `HTMLAudioElement` output, a roster helper;
-  - the native adapter `@fcalell/plugin-native-ui/audio/expo` wraps `expo-audio`, declared as an optional peer. Apps that import it add `expo-audio` and its config plugin themselves; the adapter's guide page shows the `app.json` lines.
+  - the native adapter `@slotform/native-ui/audio/expo` wraps `expo-audio`, declared as an optional peer. Apps that import it add `expo-audio` and its config plugin themselves; the adapter's guide page shows the `app.json` lines.
   - native-ui's `package.json` and config plugin (`src/index.ts:448-450`, `505-509`) drop `expo-audio`.
 - **K4.4** These join the roster as neutral parts: `createPlayer`, `QueueProvider`, `windowQueue`, async `track()`, `Waveform`, and the `Track`/`Peaks` descriptors. `SliderBase` `bare`/`said` and `lib/ink.ts` stay internal and are documented as the Dock's and the Waveform's.
 - **K4.5** Delete `Track.headers`, `Track.markers`, `Marker` and the flag/label drawing in Waveform. Rename `trackFailed` → `playFailed` and `artwork` → `image`. Reword the player words neutrally (no "track").
@@ -242,7 +242,7 @@ IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a 
   - results link to their batch.
 - **T5.5** Sign-in leads with email as the primary act and says in words where the code goes.
 - **T5.6** Consent names the client first and says how to revoke. One word, "Deny", on both pages.
-- **T5.7** Stack skips the step already. The comment in `connect.organization.tsx` changes.
+- **T5.7** Slotform skips the step already. The comment in `connect.organization.tsx` changes.
 - **T5.8** *Mobbin.* Decline is `secondary`, and the consent's "it can…" sentence is a body `Text`.
 
 ### T6 Devices, backups, settings, stats, sets
@@ -271,15 +271,15 @@ IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a 
   - the energy chart named by step;
   - no score over an empty set.
 
-### T7 Adopting stack
+### T7 Adopting Slotform
 - **T7.1** `<Shell foot={<Dock />}>` in the hub and the phone, with the outputs injected and the `artwork` rename (`ui/track.ts`, phone `lib/play.ts`).
-- **T7.2** The phone adds `expo-audio` and its config plugin itself and imports `@fcalell/plugin-native-ui/audio/expo`. The `link:` into stack's `apps/phone/node_modules/expo-audio` goes.
+- **T7.2** The phone adds `expo-audio` and its config plugin itself and imports `@slotform/native-ui/audio/expo`. The `link:` into Slotform's `apps/phone/node_modules/expo-audio` goes.
 - **T7.3** The phone's `server` moves to `api({ server })`. The screens test's `table-pane` check (K1.1) passes on the hub: aliases, devices/conflicts, genres, history/$batchId, import/$importId, inbox/$itemId, organiser, playlists/$playlistId, quarantine, review, rules and wishlist/$wantId. A list page's Pane takes `wide`; a record Pane stands beside a wide list and draws rows in place of a Table.
-- **T7.4** `pnpm check` is green in both repos, with `tsc -b --force` in `apps/hub` and `apps/phone`, because plain `tsc -b` passes on a stale cache after a stack rebuild. `stack screens test` passes on every changed screen.
+- **T7.4** `pnpm check` is green in both repos, with `tsc -b --force` in `apps/hub` and `apps/phone`, because plain `tsc -b` passes on a stale cache after a Slotform rebuild. `slotform screens test` passes on every changed screen.
 - **T7.5** The row vocabulary is put right. A sentence is a row's `line`, a fact is a badge: devices' "47,900 files in the replica, 310 waiting", duplicates' "Keeper: kept higher bitrate…", genres' "Closest: …", the wishlist's "Wants a better copy" and candidates' "Another version in the library" move out of the badges. The joined `·` strings split (candidates' Peer and Why, inbox's overline, import's `match · NN%`). Raw `darwin` and `win32` (`devices.tsx:57`) become words.
 
 ### Analysis (T2.2)
-- **A1 Spike.** Run essentia.js in a Node worker thread (`new Worker(new URL(...))`, bundled by `stack build`). Feed it ffmpeg-decoded PCM at 44.1 kHz mono over the window set on Settings, Analysis: 60 s by default, or 120 s, or the whole track. Use `RhythmExtractor2013` for BPM, with the beat positions kept for a later grid, and `KeyExtractor` with the `edma` profile for key. Measure time and memory per track on the homelab's CPU class.
+- **A1 Spike.** Run essentia.js in a Node worker thread (`new Worker(new URL(...))`, bundled by `slotform build`). Feed it ffmpeg-decoded PCM at 44.1 kHz mono over the window set on Settings, Analysis: 60 s by default, or 120 s, or the whole track. Use `RhythmExtractor2013` for BPM, with the beat positions kept for a later grid, and `KeyExtractor` with the `edma` profile for key. Measure time and memory per track on the homelab's CPU class.
 - **A2 Yardstick.** The agent already reads Rekordbox's BPM and KeyID. Add an agent-to-hub report of those values for matched tracks into a scratch table or file. It is used only to benchmark, and leaves `OWNED_TRACK_FIELDS` unchanged. Compare on at least 300 tracks across genres:
   - BPM within ±0.5;
   - octave errors counted apart;
@@ -292,7 +292,7 @@ IDs: **K** is stack, **T** is TrackVault. The goal for stack is that it stays a 
 
 Every phase is done by Sonnet agents in parallel worktrees; the orchestrator merges, runs `pnpm check`, and commits on `master` with the package as scope. Agents never touch files outside their workstream; where two workstreams share a file, the later one rebases onto the earlier.
 
-### Phase 1: stack
+### Phase 1: Slotform
 | Workstream | Items | Files (main) | Order |
 |---|---|---|---|
 | S-table | K1.1, K1.4–K1.12, K1.14–K1.17 | `react-ui/src/ui/table/`, `pane/`, `columns/`, `lib/list-state.ts`, `plugin-screens` test | first: owns `pane/` |
@@ -311,7 +311,7 @@ Each workstream:
 ### Phase 1b: after phase 1
 A read-only check of the hand-written `useSyncExternalStore` sites, web and native. A helper of about 15 lines in ui-core is proposed only if at least 5 share a shape.
 
-### Phase 2: TrackVault, once phase 1 is on stack's master (linked, no pins)
+### Phase 2: TrackVault, once phase 1 is on Slotform's master (linked, no pins)
 1. **T-adopt** (one agent, first): T7.1–T7.3, T7.5, T1.1, T1.2, T1.3. Everything else builds on the shared row and figures.
 2. Parallel, by flow, each owning its routes and `lib/` files:
    - **T-library:** T2.1, T2.3–T2.9.
@@ -323,7 +323,7 @@ A read-only check of the hand-written `useSyncExternalStore` sites, web and nati
 3. **T-analysis** runs alongside from the start of phase 2 (A1–A5), in `packages/core/src/analysis`, `server/jobs/analyse.ts`, the agent report and `scripts/`. T2.2's record half waits for T-library.
 
 ### Phase 3: verification (T8)
-- Run `stack screens test --screen <the screens Phase 2 changed> --state data,empty --mode dark --width 320,1920 --shots shots`, never `--all`, and the 1920×1080 viewport shots of those screens.
+- Run `slotform screens test --screen <the screens Phase 2 changed> --state data,empty --mode dark --width 320,1920 --shots shots`, never `--all`, and the 1920×1080 viewport shots of those screens.
 - Narrowed screens with shots at 320 and 1920 dark, a critic reading them against the first critique, and a seeded-hub run.
 - Run the critique again with `review/critique/CHECKLIST.md` over those screens, and compare with the first pass item by item. A screen outside the run is named as not re-checked.
 - Update `status.md`.

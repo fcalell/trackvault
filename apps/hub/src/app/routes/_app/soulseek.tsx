@@ -1,8 +1,8 @@
-import { Banner } from "@fcalell/plugin-react-ui/components/banner";
-import { Form } from "@fcalell/plugin-react-ui/components/form";
-import { Pane } from "@fcalell/plugin-react-ui/components/pane";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import type { Tone } from "@fcalell/ui-core/tokens";
+import { Banner } from "@slotform/react-ui/components/banner";
+import { Form } from "@slotform/react-ui/components/form";
+import { Pane } from "@slotform/react-ui/components/pane";
+import { Section } from "@slotform/react-ui/components/section";
+import type { Tone } from "@slotform/ui-core/tokens";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { JobView } from "../../../shared/channels.ts";
 import { orpc } from "../../lib/api.ts";

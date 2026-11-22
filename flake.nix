@@ -1,5 +1,5 @@
 {
-  description = "TrackVault dev shell: pnpm monorepo on a local checkout of @fcalell/stack";
+  description = "TrackVault dev shell: pnpm monorepo on Slotform (@slotform/*) from npm";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

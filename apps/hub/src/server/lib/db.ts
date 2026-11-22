@@ -1,4 +1,4 @@
-import { createClient } from "@fcalell/plugin-db/sqlite";
+import { createClient } from "@slotform/db/sqlite";
 import * as schema from "../../schema/index.ts";
 
 type Db = ReturnType<typeof createClient<typeof schema>>;

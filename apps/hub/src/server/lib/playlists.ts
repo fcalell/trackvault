@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type SQL, sql } from "@fcalell/plugin-db/orm";
+import { type SQL, sql } from "@slotform/db/orm";
 import { compileRule, type SmartSchema } from "@trackvault/core/smart";
 import {
 	type ChangeOrigin,

@@ -1,4 +1,4 @@
-import { eq } from "@fcalell/plugin-db/orm";
+import { eq } from "@slotform/db/orm";
 import { matchWants, type WantMatch } from "@trackvault/core/playlist-import";
 import type { Want } from "@trackvault/core/wishlist";
 import { importItems, imports } from "../../schema/index.ts";

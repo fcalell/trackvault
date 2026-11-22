@@ -1,4 +1,4 @@
--- stack:fts track_search 4c428904
+-- slotform:fts track_search 4c428904
 CREATE VIRTUAL TABLE `track_search` USING fts5(`title`, `artist`, `remixer`, `mix_name`, `album`, `label`, `genre`, content=`tracks`, content_rowid=`seq`, prefix='2 3', tokenize='unicode61 remove_diacritics 2');
 --> statement-breakpoint
 CREATE TRIGGER `track_search_ai` AFTER INSERT ON `tracks` BEGIN

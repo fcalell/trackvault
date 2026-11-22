@@ -1,4 +1,4 @@
-import { defineMcp } from "@fcalell/plugin-api/mcp";
+import { defineMcp } from "@slotform/api/mcp";
 import type * as routes from "./routes/index.ts";
 
 // What an MCP client (Claude) may do with the library: read it, and make the safe

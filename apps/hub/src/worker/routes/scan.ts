@@ -1,4 +1,4 @@
-import { procedure } from "virtual:stack-procedure";
+import { procedure } from "virtual:slotform-procedure";
 import { requestScan } from "../../server/services/scanner.ts";
 import { jobViewSchema } from "../../shared/channels.ts";
 

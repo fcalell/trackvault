@@ -40,9 +40,9 @@
 		"check": "tsc --noEmit && biome check ."
 	},
 	"devDependencies": {
-		"@fcalell/typescript-config": "link:../../../stack/packages/typescript-config",
-		"@types/node": "^25.5.0",
-		"typescript": "^5.9.3"
+		"@slotform/typescript-config": "^0.1.1",
+		"@types/node": "^26.6.6",
+		"typescript": "^7.0.2"
 	},
 	"dependencies": {
 		"better-sqlite3-multiple-ciphers": "13.0.3",

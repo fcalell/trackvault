@@ -1,4 +1,4 @@
-import { defineService } from "@fcalell/plugin-node/server";
+import { defineService } from "@slotform/node/server";
 import wishlist from "../jobs/wishlist.ts";
 import { slskdConfigured } from "../lib/slskd.ts";
 import { dueWants } from "../lib/wishlist.ts";

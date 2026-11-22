@@ -6,7 +6,7 @@
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
 		"jsxImportSource": "react",
-		"types": ["uniwind/types"],
+		"types": ["uniwind/types", "node"],
 		"declaration": false,
 		"declarationMap": false,
 		"disableSourceOfProjectReferenceRedirect": true,
@@ -14,8 +14,8 @@
 	},
 	"include": [
 		"src",
-		".stack/entry.tsx",
-		".stack/routes.d.ts",
-		".stack/expo-env.d.ts"
+		".slotform/entry.tsx",
+		".slotform/routes.d.ts",
+		".slotform/expo-env.d.ts"
 	]
 }

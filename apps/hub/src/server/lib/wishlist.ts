@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, or } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray, isNull, lte, or } from "@slotform/db/orm";
 import { fold } from "@trackvault/core/normalize";
 import type { NewWant } from "@trackvault/core/wishlist";
 import { wishlist } from "../../schema/index.ts";

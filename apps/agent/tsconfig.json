@@ -1,5 +1,5 @@
 {
-	"extends": "@fcalell/typescript-config/node-tsx.json",
+	"extends": "@slotform/typescript-config/node-tsx.json",
 	"compilerOptions": {
 		"types": ["node"],
 		"erasableSyntaxOnly": true,

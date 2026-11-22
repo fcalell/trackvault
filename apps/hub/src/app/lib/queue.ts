@@ -1,9 +1,5 @@
-import { useWindow } from "@fcalell/plugin-api/tanstack-query";
-import {
-	player,
-	usePlayer,
-	windowQueue,
-} from "@fcalell/plugin-react-ui/lib/player";
+import { player, usePlayer, windowQueue } from "@slotform/react-ui/lib/player";
+import { useWindow } from "@slotform/ui-core/react/read";
 import { createContext } from "react";
 import { fetchPeaks, type TrackFacts, toTrack } from "../ui/track.ts";
 

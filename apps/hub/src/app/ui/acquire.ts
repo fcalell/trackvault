@@ -3,7 +3,7 @@ import type {
 	IconName,
 	StatusMark,
 	Tone,
-} from "@fcalell/ui-core/descriptors";
+} from "@slotform/ui-core/descriptors";
 import { trackTitle } from "./track.ts";
 
 // What the acquisition places say of an inbox item, a download or a wishlist item, in words.

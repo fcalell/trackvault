@@ -1,4 +1,4 @@
-import { defineService } from "@fcalell/plugin-node/server";
+import { defineService } from "@slotform/node/server";
 import inbox from "../jobs/inbox.ts";
 import { inboxState } from "../lib/inbox/state.ts";
 import { readSettings } from "../lib/settings.ts";

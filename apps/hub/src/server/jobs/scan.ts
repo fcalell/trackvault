@@ -1,5 +1,5 @@
 import { access } from "node:fs/promises";
-import { eq, like, or } from "@fcalell/plugin-db/orm";
+import { eq, like, or } from "@slotform/db/orm";
 import { safeJoin } from "@trackvault/core/paths";
 import { files } from "../../schema/index.ts";
 import { db } from "../lib/db.ts";

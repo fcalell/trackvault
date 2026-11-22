@@ -7,7 +7,7 @@
 ## Users
 
 - **Primary:** one DJ/collector (the owner) with 10k–100k tracks across several computers, one DJ Mac running Rekordbox.
-- **Later:** the owner's phone (stack's Expo target) for curation on the go.
+- **Later:** the owner's phone (Slotform's Expo target) for curation on the go.
 - Not multi-tenant. One owner, many devices.
 
 ## Principles
@@ -75,8 +75,8 @@ Legend: **M** = must (your list), **S** = suggested by me. The phase is in `reva
    - export to Rekordbox
 5. **Analysis for tracks Rekordbox hasn't seen:** BPM, key, loudness (EBU R128), energy and waveform. Rekordbox's own analysis is imported when it exists rather than recomputed.
 6. **History and freshness:** Rekordbox play history imported, giving never-played, most-played, last played and "forgotten gems" views.
-7. **MCP server:** ask Claude to "build a 90-min progressive warm-up from tracks I haven't played this year" or "fix the genres of everything I added this week". Stack ships MCP.
-8. **Phone app** (stack Expo): rate, tag and approve inbox and downloads, preview tracks.
+7. **MCP server:** ask Claude to "build a 90-min progressive warm-up from tracks I haven't played this year" or "fix the genres of everything I added this week". Slotform ships MCP.
+8. **Phone app** (Slotform Expo): rate, tag and approve inbox and downloads, preview tracks.
 9. **Backups:** nightly DB snapshot, quarantine retention, and a Rekordbox `master.db` backup before every write.
 10. **Stats:** library growth, genre/BPM/key distribution, quality score.
 11. **Far future:** export straight to a USB stick for CDJs, without Rekordbox.

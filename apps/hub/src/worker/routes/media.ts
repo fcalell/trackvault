@@ -1,6 +1,6 @@
-import { procedure } from "virtual:stack-procedure";
-import { z } from "@fcalell/plugin-api/schema";
-import { inArray } from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { z } from "@slotform/api/schema";
+import { inArray } from "@slotform/db/orm";
 import { tracks } from "../../schema/index.ts";
 import { db } from "../../server/lib/db.ts";
 import { mintMediaToken } from "../../server/lib/media-token.ts";

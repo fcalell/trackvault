@@ -1,6 +1,6 @@
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import { Table } from "@fcalell/plugin-react-ui/components/table";
-import type { Picked } from "@fcalell/ui-core/descriptors";
+import { Section } from "@slotform/react-ui/components/section";
+import { Table } from "@slotform/react-ui/components/table";
+import type { Picked } from "@slotform/ui-core/descriptors";
 import { skipToken } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { LibraryQuery } from "../../server/lib/library-query.ts";

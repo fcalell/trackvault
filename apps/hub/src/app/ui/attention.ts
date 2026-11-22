@@ -1,5 +1,5 @@
-import type { Tone } from "@fcalell/ui-core/tokens";
-import type { AppRouter } from "../../../.stack/worker";
+import type { Tone } from "@slotform/ui-core/tokens";
+import type { AppRouter } from "../../../.slotform/worker";
 import { noun } from "./devices.ts";
 
 export type Attention = AppRouter["attention"]["counts"]["__output"];

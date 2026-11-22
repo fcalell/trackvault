@@ -1,15 +1,7 @@
-import { procedure } from "virtual:stack-procedure";
-import { selectionWhere } from "@fcalell/plugin-api/lib/selection";
-import { selector, z } from "@fcalell/plugin-api/schema";
-import {
-	and,
-	asc,
-	eq,
-	gte,
-	inArray,
-	type SQL,
-	sql,
-} from "@fcalell/plugin-db/orm";
+import { procedure } from "virtual:slotform-procedure";
+import { chosenWhere } from "@slotform/api/lib/chosen";
+import { selector, z } from "@slotform/api/schema";
+import { and, asc, eq, gte, inArray, type SQL, sql } from "@slotform/db/orm";
 import {
 	proposals,
 	settings as settingsTable,
@@ -51,11 +43,11 @@ const viewWhere = (view: Query): SQL | undefined =>
 	);
 
 // The waiting proposals of the tracks a choice names, within the view it was made in.
-const chosenWhere = (input: z.infer<typeof choice>): SQL | undefined =>
+const pendingWhere = (input: z.infer<typeof choice>): SQL | undefined =>
 	and(
 		eq(proposals.state, "pending"),
 		viewWhere(input.within),
-		selectionWhere(input.proposals, {
+		chosenWhere(input.proposals, {
 			id: proposals.trackId,
 			where: viewWhere,
 		}),
@@ -292,7 +284,7 @@ export const autotag = {
 			db()
 				.update(proposals)
 				.set({ state: "accepted" })
-				.where(chosenWhere(input))
+				.where(pendingWhere(input))
 				.run();
 			return queued();
 		}),
@@ -322,7 +314,7 @@ export const autotag = {
 			const r = db()
 				.update(proposals)
 				.set({ state: "rejected" })
-				.where(chosenWhere(input))
+				.where(pendingWhere(input))
 				.run();
 			return { rejected: r.changes };
 		}),

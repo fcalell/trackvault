@@ -1,5 +1,5 @@
-import { useWindow } from "@fcalell/plugin-api/tanstack-query";
-import type { ChosenCount, Picked } from "@fcalell/ui-core/descriptors";
+import type { ChosenCount, Picked } from "@slotform/ui-core/descriptors";
+import { useWindow } from "@slotform/ui-core/react/read";
 
 type WindowRead = Parameters<typeof useWindow>[0];
 

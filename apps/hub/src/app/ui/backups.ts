@@ -1,4 +1,4 @@
-import type { IconName, StatusMark } from "@fcalell/ui-core/descriptors";
+import type { IconName, StatusMark } from "@slotform/ui-core/descriptors";
 import type { JobView } from "../../shared/channels.ts";
 
 const BACKUP_JOB: Record<string, { title: string; icon: IconName }> = {

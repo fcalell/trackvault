@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, lt, sql } from "@fcalell/plugin-db/orm";
+import { and, eq, inArray, lt, sql } from "@slotform/db/orm";
 import {
 	type DedupeTrack,
 	fingerprintFromBytes,

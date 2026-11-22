@@ -1,7 +1,7 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Pane } from "@fcalell/plugin-native-ui/components/pane";
-import { Section } from "@fcalell/plugin-native-ui/components/section";
-import { Toolbar } from "@fcalell/plugin-native-ui/components/toolbar";
+import { Pane } from "@slotform/native-ui/components/pane";
+import { Section } from "@slotform/native-ui/components/section";
+import { Toolbar } from "@slotform/native-ui/components/toolbar";
+import { useMutation } from "@slotform/query/tanstack-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { orpc } from "../lib/api";

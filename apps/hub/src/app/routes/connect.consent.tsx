@@ -1,7 +1,7 @@
-import { useMutation } from "@fcalell/plugin-api/tanstack-query";
-import { Gate } from "@fcalell/plugin-react-ui/components/gate";
-import { Section } from "@fcalell/plugin-react-ui/components/section";
-import { Text } from "@fcalell/plugin-react-ui/components/text";
+import { useMutation } from "@slotform/query/tanstack-query";
+import { Gate } from "@slotform/react-ui/components/gate";
+import { Section } from "@slotform/react-ui/components/section";
+import { Text } from "@slotform/react-ui/components/text";
 import { createFileRoute } from "@tanstack/react-router";
 import { orpc } from "../lib/api.ts";
 import { followRedirect, oauthQuery } from "../lib/oauth.ts";
