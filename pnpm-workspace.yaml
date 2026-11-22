@@ -11,6 +11,7 @@ allowBuilds:
   "@prisma/client": false
   better-sqlite3: true
   dtrace-provider: false
+  protobufjs: false
 
 # Slotform is the owner's own release: it installs the day it is published.
 minimumReleaseAgeExclude:
