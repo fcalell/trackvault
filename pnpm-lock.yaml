@@ -12,8 +12,8 @@ importers:
         specifier: ^2.6.8
         version: 2.6.8
       '@slotform/biome-config':
-        specifier: ^0.1.1
-        version: 0.1.1(@biomejs/biome@2.6.8)
+        specifier: ^0.2.0
+        version: 0.2.0(@biomejs/biome@2.6.8)
 
   apps/agent:
     dependencies:
@@ -24,11 +24,11 @@ importers:
         specifier: ^1.16.2
         version: 1.16.4(ws@8.23.0)
       '@slotform/api':
-        specifier: ^0.1.1
-        version: 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
       '@slotform/node':
-        specifier: ^0.1.1
-        version: 0.1.1(d9c0c96a1be346cbb091674dbfc1bc8c)
+        specifier: ^0.2.0
+        version: 0.2.0(d9c0c96a1be346cbb091674dbfc1bc8c)
       '@trackvault/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -46,8 +46,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@slotform/typescript-config':
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -85,32 +85,32 @@ importers:
         specifier: ^1.16.2
         version: 1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2)
       '@slotform/api':
-        specifier: ^0.1.1
-        version: 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
       '@slotform/auth':
-        specifier: ^0.1.1
-        version: 0.1.1(726a85cd20304c896071de50721da3be)
+        specifier: ^0.2.0
+        version: 0.2.0(726a85cd20304c896071de50721da3be)
       '@slotform/db':
-        specifier: ^0.1.1
-        version: 0.1.1(65521732704e3a7c307383a8759cea40)
+        specifier: ^0.2.0
+        version: 0.2.0(65521732704e3a7c307383a8759cea40)
       '@slotform/node':
-        specifier: ^0.1.1
-        version: 0.1.1(d9c0c96a1be346cbb091674dbfc1bc8c)
+        specifier: ^0.2.0
+        version: 0.2.0(d9c0c96a1be346cbb091674dbfc1bc8c)
       '@slotform/query':
-        specifier: ^0.1.1
-        version: 0.1.1(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@slotform/react':
-        specifier: ^0.1.1
-        version: 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@slotform/react-ui':
-        specifier: ^0.1.1
-        version: 0.1.1(dcb6acb2e8428c28a9e19a234dbf8e02)
+        specifier: ^0.2.0
+        version: 0.2.0(dcb6acb2e8428c28a9e19a234dbf8e02)
       '@slotform/screens':
-        specifier: ^0.1.1
-        version: 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
+        specifier: ^0.2.0
+        version: 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
       '@slotform/vite':
-        specifier: ^0.1.1
-        version: 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.108.2(@types/react@19.3.0)(react@19.3.0)
@@ -164,14 +164,14 @@ importers:
         specifier: ^0.3.1
         version: 0.3.1(@babel/core@7.29.13(supports-color@8.1.1))(@babel/plugin-transform-runtime@7.29.7(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@babel/runtime@8.1.3)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       '@slotform/cli':
-        specifier: ^0.1.1
-        version: 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
       '@slotform/typescript-config':
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
       '@slotform/ui-core':
-        specifier: ^0.1.1
-        version: 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
       '@storybook/addon-a11y':
         specifier: ^10.6.7
         version: 10.6.8(storybook@10.6.8(@types/react@19.3.0)(prettier@3.10.1)(react@19.3.0))
@@ -260,23 +260,23 @@ importers:
         specifier: ^1.16.2
         version: 1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2)
       '@slotform/api':
-        specifier: ^0.1.1
-        version: 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
       '@slotform/auth':
-        specifier: ^0.1.1
-        version: 0.1.1(726a85cd20304c896071de50721da3be)
+        specifier: ^0.2.0
+        version: 0.2.0(726a85cd20304c896071de50721da3be)
       '@slotform/expo':
-        specifier: ^0.1.1
-        version: 0.1.1(5233ead6b17dc99196a0657935c4f718)
+        specifier: ^0.2.0
+        version: 0.2.0(5233ead6b17dc99196a0657935c4f718)
       '@slotform/native-ui':
-        specifier: ^0.1.1
-        version: 0.1.1(fab143acff5dede267e03c5739f9aa35)
+        specifier: ^0.2.0
+        version: 0.2.0(fab143acff5dede267e03c5739f9aa35)
       '@slotform/query':
-        specifier: ^0.1.1
-        version: 0.1.1(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@slotform/ui-core':
-        specifier: ^0.1.1
-        version: 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.108.2(@types/react@19.3.0)(react@19.3.0)
@@ -393,11 +393,11 @@ importers:
         version: 4.6.7
     devDependencies:
       '@slotform/cli':
-        specifier: ^0.1.1
-        version: 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
+        specifier: ^0.2.0
+        version: 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
       '@slotform/typescript-config':
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -430,8 +430,8 @@ importers:
         version: 0.1.3
     devDependencies:
       '@slotform/typescript-config':
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1603,7 +1603,7 @@ packages:
 
   '@expo/bunyan@4.0.1':
     resolution: {integrity: sha512-+Lla7nYSiHZirgK+U/uYzsLv/X+HaJienbD5AKX1UQZHYfWaP+9uuQluRB4GrEVWF0GZ7vEVp/jzaOT9k/SQlg==}
-    engines: {node: '>=0.10.0'}
+    engines: {'0': node >=0.10.0}
 
   '@expo/cli@58.1.21':
     resolution: {integrity: sha512-E+27FQ1Y26fVb0p1wVHBFkbe5oQubUXLwF/au5Vy8OCqDWrmbekBQamRI4mBhY15FhZQxAkyK0e6hXcEFKVBOw==}
@@ -2999,8 +2999,8 @@ packages:
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
 
-  '@slotform/api@0.1.1':
-    resolution: {integrity: sha512-jkrEBlArvToqag1MmHIJcWx64mZUlhVguqHjiqIR8/g9oGzHq8bPwgWMLDvkd2a3dck5WxJdz8uvoH+7Qsyt0A==}
+  '@slotform/api@0.2.0':
+    resolution: {integrity: sha512-C0oZKZjwFlIEwPhsXBjVaF5+40pLD0L42BzuPgPfF4rqzOJnlD39II+kkBq8Yl1vaMq7D7AjRynW4RCnscSwng==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@orpc/client': ^1.16.2
@@ -3009,8 +3009,8 @@ packages:
       hono: ^4.13.19
       zod: ^4.6.7
 
-  '@slotform/auth@0.1.1':
-    resolution: {integrity: sha512-sAkd/SCbriHCKFcethbGEzNjt8varcbO6BiR5PeHAsarW958q8Jkev9NN2/2mAvJ0LNr5tzehHkId8VRfqD8oA==}
+  '@slotform/auth@0.2.0':
+    resolution: {integrity: sha512-MOnLP7b2zp/xvIdb/8j0H/BCskzI1L2zhA45GSkCTTecCrr3KUhS/QXLCncA4Sjhl1KRRJQqz7aUtPQ1RvArfw==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@better-auth/api-key': 1.7.25
@@ -3035,8 +3035,8 @@ packages:
       react:
         optional: true
 
-  '@slotform/biome-config@0.1.1':
-    resolution: {integrity: sha512-Qea8a9HWrqwBloi+HcZtltSly5MUkGe2JAANAeTsgoaZIz6y7wqHig40IfTJZBs4qATzul5iuYnEbycnkQ7nuA==}
+  '@slotform/biome-config@0.2.0':
+    resolution: {integrity: sha512-CWvmUqYSH4JEW+3Bxz0ix+MfQKcOkKE6onGzSqsGEOezGBo30AblDXUNKcybX6M9R8QiC6t3AvyhvLUlNpfzkg==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@biomejs/biome': ^2.6.8
@@ -3044,8 +3044,8 @@ packages:
       '@biomejs/biome':
         optional: true
 
-  '@slotform/cli@0.1.1':
-    resolution: {integrity: sha512-bPRETriAJmZJXfFPUSzU+HA3gLKYk8hiRPJakqehVEzNiKNDqW3deH/FfzJYlyoLhI2itVz6rxmYUq6lZ6OREw==}
+  '@slotform/cli@0.2.0':
+    resolution: {integrity: sha512-SpZWQ2xDYlbmHarl8ki2/SNdwp+7lUUON6LMlPpzfIIeCxl5XOXmdzGg/M0uiYbKKcvB77UY90SjFxthBFNriQ==}
     engines: {node: '>=24.14.0'}
     hasBin: true
     peerDependencies:
@@ -3055,14 +3055,14 @@ packages:
       ts-morph:
         optional: true
 
-  '@slotform/cloudflare@0.1.1':
-    resolution: {integrity: sha512-A2XVsK/efbYPVb/fatzQgWIQ2IWU20PgBENPZBmPzKBY5rRhSPMfWBqlPqTVXFkXKAlijG6jOKPyLz82j4BFaQ==}
+  '@slotform/cloudflare@0.2.0':
+    resolution: {integrity: sha512-s9gDJ07lSfx7DafaH1roUuSNscxdX/dDq9sm3rRgWqyJIYMCeR7GHt4GSpIpCh5zn80gdyCrYiFhvogafjXITw==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       zod: ^4.6.7
 
-  '@slotform/db@0.1.1':
-    resolution: {integrity: sha512-huVQCaLzoC75hFyKh/fLdP08YsSWTnbXL/SBhkXr36QnUMiGT1Jp1b7IP12Shz0wir088S94a4wW8CFcDzWz/A==}
+  '@slotform/db@0.2.0':
+    resolution: {integrity: sha512-4VbaniRf98/uEKmGNS+wgvyR3TNI2nKi2SoNt782jCQOuJtjdPheScSqQt+X0aAWeX9E/E0TnDIWbUQ7exUOow==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       drizzle-kit: ^0.31.11
@@ -3072,8 +3072,8 @@ packages:
       drizzle-kit:
         optional: true
 
-  '@slotform/expo@0.1.1':
-    resolution: {integrity: sha512-c4CmL12YOvJiVYd7X2leiNPHyVndv/RxCo06l8kDPkJsYepjgpXFNi2+LALZDvVNK6a27KjKOOj43DIm5AsElA==}
+  '@slotform/expo@0.2.0':
+    resolution: {integrity: sha512-mX1N5ViY7LW2Wh5NWXGwmeoEn+YDCSyjZtoTh1Y989Qn2gHzsAhAhqMgmH/k0O3LXAnU9oYy+rEb4VPOWG7BUA==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       expo: ~58.0.25
@@ -3087,8 +3087,8 @@ packages:
       react-native:
         optional: true
 
-  '@slotform/native-ui@0.1.1':
-    resolution: {integrity: sha512-JOM3PLQK3rEFgOZfqn/6IVIjh1piGYJm9M/KV21/StN+8VO+37mFcmrvKDkZfN8Tpk7j0QGyAJc501nLb4VyzQ==}
+  '@slotform/native-ui@0.2.0':
+    resolution: {integrity: sha512-zr079iPQFuQFDNuUq6l652UkjVCBUgqdy/ahPtFW4O+njUpger1Dymi2pR7jJg9/FIsGXsWT/lqMLRhNfkzqVA==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@gorhom/bottom-sheet': ^5.2.14
@@ -3114,8 +3114,8 @@ packages:
       expo-audio:
         optional: true
 
-  '@slotform/node@0.1.1':
-    resolution: {integrity: sha512-iishqLdFhLoztLWDH0lGustRiY09Beduq0h2UU7UiM+cTdsgOkH0rzs7MZMEe45W8xRTg1l/jmCTUllvB9TB/g==}
+  '@slotform/node@0.2.0':
+    resolution: {integrity: sha512-aF0w9nlIMFCzZy0f8wKhbewkFvCuR58kQ0rqZswIKC52hRqub0Hk81WMPuaR8VyfA4EGEjwnCLTRrgpAA2c+OQ==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@tanstack/react-query': ^5.107.1
@@ -3131,8 +3131,8 @@ packages:
       msw:
         optional: true
 
-  '@slotform/query@0.1.1':
-    resolution: {integrity: sha512-RJtlZ0qa2L3UD7fZ7Sz2A50GK/NzGEDvDpUoGxpNNjvbJ7IF7ulgtICwSf6gOv9J+tXOTtqHpx54AYVxjogtug==}
+  '@slotform/query@0.2.0':
+    resolution: {integrity: sha512-XRAnHYt1cnnFMPZN+plYV57EeN49Gk10L/e/tUFqRNfa1/5YALIBeG2i7fR1nwMR6VKYIVXggaGhTzVgHGxLsA==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@casl/ability': ^7.1.3
@@ -3153,8 +3153,8 @@ packages:
       react-native:
         optional: true
 
-  '@slotform/react-ui@0.1.1':
-    resolution: {integrity: sha512-vuNiebq4TU4y4fvbbEu3Iyxtnb5gQ54dJ+xtvSab3olrYPFpe20tu0fM6/jNLGD5Y8j9hOYPmGBbUNRQoK2J0A==}
+  '@slotform/react-ui@0.2.0':
+    resolution: {integrity: sha512-9X9VVySOS2fQ5LedKUHZTIldRiVzaHRJndQMGdUH/h2zKVkLZLAeM4mSaTRUOemGdKShMwVCRfiGejGFzk8e6A==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@tailwindcss/vite': ^4.3.5
@@ -3168,8 +3168,8 @@ packages:
       tailwindcss:
         optional: true
 
-  '@slotform/react@0.1.1':
-    resolution: {integrity: sha512-xuC969B7LAjY2hK5xUYwyc6aNYTJqgpEHcBHl4CzI2GN36oBHaw/7+SQ2vMNsnRtyalKN8Sh7DFdWzzZqhN07g==}
+  '@slotform/react@0.2.0':
+    resolution: {integrity: sha512-50sO6OkUL6S/+KUJOHxKO42+yItmaxFVkehQop6vakauJYBbbrD6Wzcyvc+o3riSB8maDtQO/XutFqUDtHUc6Q==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@tanstack/router-generator': ^1.168.0
@@ -3178,8 +3178,8 @@ packages:
       '@tanstack/router-generator':
         optional: true
 
-  '@slotform/screens@0.1.1':
-    resolution: {integrity: sha512-4XTmFdUjHbqpytKhdpRY0PNHAmuuT7q0tZHy/mlSQUU9/pvB84PmZBZm1oHa9wudKBmM91jYnwye6LrXYbmSsg==}
+  '@slotform/screens@0.2.0':
+    resolution: {integrity: sha512-qS4q78KMmZ/4sWdITAch1p/HRGRDiodt7t7B3Ccnh1zucBGBtyZZJvHdwbkfU+pUoO+HEGdSlImc3wrcasKA4A==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       '@orpc/client': ^1.16.2
@@ -3219,12 +3219,12 @@ packages:
       vitest:
         optional: true
 
-  '@slotform/typescript-config@0.1.1':
-    resolution: {integrity: sha512-d0oSWH13S+DxPPBs6rf3FAkBgk3oEDkT0sH8HeQ6aNWPEpfcOtQp4iyEASaFdHSPFgAkQdi1bjm7HrtEpgn1cw==}
+  '@slotform/typescript-config@0.2.0':
+    resolution: {integrity: sha512-QoLRNqbf93e4CDVf9UWyPX5fDCix7pM0/fRoxkM4w+qrvav1gSu1V1vSmjboXQUdyFxmgK1UrKHgK0s44G6JMg==}
     engines: {node: '>=24.14.0'}
 
-  '@slotform/ui-core@0.1.1':
-    resolution: {integrity: sha512-PmPvc7+u1ia5i0aVLXZ6psJYQlOTxnA22jmaSmmRddFh+s8NVwXJwZCxtgUlDNWKJmeVnqjiG+LufALncW2qWw==}
+  '@slotform/ui-core@0.2.0':
+    resolution: {integrity: sha512-DumyG7XU84Fyh57roTdLfOBoXRmP6tSd/eSTCCPSKW+IrroDf/COMg95U86C6n+ztsGJ09F8AN+Q1KgbPAGBYA==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       clsx: ^2.1.1
@@ -3236,8 +3236,8 @@ packages:
       react:
         optional: true
 
-  '@slotform/vite@0.1.1':
-    resolution: {integrity: sha512-25DpBDBzN1IjORlsmy5D67s9Y7Z+kamNBB6x8w+CyyOZSn86inKxJlzpRJTVPGyezvLGozHMZbMbWbL1GisLXA==}
+  '@slotform/vite@0.2.0':
+    resolution: {integrity: sha512-7cJRgNyCIG+/8kyGYvu7O40WqhANh+VB0VnMBja1ViPkjsh6go9X89qk6xRsJOSUvW2Q2QaM0zr5is3n2q90fA==}
     engines: {node: '>=24.14.0'}
     peerDependencies:
       vite: ^8.3.8
@@ -10351,12 +10351,12 @@ snapshots:
 
   '@sinclair/typebox@0.27.12': {}
 
-  '@slotform/api@0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)':
+  '@slotform/api@0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
       '@orpc/client': 1.16.4
       '@orpc/server': 1.16.4(ws@8.23.0)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9)
       hono: 4.13.19
       slugify: 1.6.9
@@ -10367,7 +10367,7 @@ snapshots:
       - ts-morph
       - utf-8-validate
 
-  '@slotform/auth@0.1.1(726a85cd20304c896071de50721da3be)':
+  '@slotform/auth@0.2.0(726a85cd20304c896071de50721da3be)':
     dependencies:
       '@better-auth/api-key': 1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(better-auth@1.7.25(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1))(better-call@1.4.5(zod@4.6.7))
       '@better-auth/cimd': 1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/oauth-provider@1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.25(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1))(better-call@1.4.5(zod@4.6.7)))(better-auth@1.7.25(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1))(better-call@1.4.5(zod@4.6.7))
@@ -10378,11 +10378,11 @@ snapshots:
       '@better-auth/passkey': 1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.25(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1))(better-call@1.4.5(zod@4.6.7))(nanostores@1.5.5)
       '@casl/ability': 7.1.3
       '@orpc/server': 1.16.4(ws@8.23.0)
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cloudflare': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/db': 0.1.1(65521732704e3a7c307383a8759cea40)
-      '@slotform/screens': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cloudflare': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/db': 0.2.0(65521732704e3a7c307383a8759cea40)
+      '@slotform/screens': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
       better-auth: 1.7.25(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1)
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9)
       ws: 8.23.0
@@ -10428,11 +10428,11 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/biome-config@0.1.1(@biomejs/biome@2.6.8)':
+  '@slotform/biome-config@0.2.0(@biomejs/biome@2.6.8)':
     optionalDependencies:
       '@biomejs/biome': 2.6.8
 
-  '@slotform/cli@0.1.1(ts-morph@28.0.0)(zod@4.6.7)':
+  '@slotform/cli@0.2.0(ts-morph@28.0.0)(zod@4.6.7)':
     dependencies:
       '@clack/prompts': 1.9.0
       magicast: 0.5.5
@@ -10447,12 +10447,12 @@ snapshots:
     optionalDependencies:
       ts-morph: 28.0.0
 
-  '@slotform/cloudflare@0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)':
+  '@slotform/cloudflare@0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)':
     dependencies:
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/screens': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/screens': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       smol-toml: 1.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -10486,13 +10486,13 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/db@0.1.1(65521732704e3a7c307383a8759cea40)':
+  '@slotform/db@0.2.0(65521732704e3a7c307383a8759cea40)':
     dependencies:
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cloudflare': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/node': 0.1.1(d9c0c96a1be346cbb091674dbfc1bc8c)
-      '@slotform/screens': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cloudflare': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/node': 0.2.0(d9c0c96a1be346cbb091674dbfc1bc8c)
+      '@slotform/screens': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
       better-sqlite3: 13.2.0
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9)
       zod: 4.6.7
@@ -10529,12 +10529,12 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/expo@0.1.1(5233ead6b17dc99196a0657935c4f718)':
+  '@slotform/expo@0.2.0(5233ead6b17dc99196a0657935c4f718)':
     dependencies:
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cloudflare': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cloudflare': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
       expo: 58.0.26(@babel/core@7.29.13(supports-color@8.1.1))(@expo/metro-runtime@58.0.17)(expo-router@58.0.32)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
       hono: 4.13.19
       zod: 4.6.7
@@ -10570,15 +10570,15 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/native-ui@0.1.1(fab143acff5dede267e03c5739f9aa35)':
+  '@slotform/native-ui@0.2.0(fab143acff5dede267e03c5739f9aa35)':
     dependencies:
       '@gorhom/bottom-sheet': 5.2.14(ba302b158e27304d672f7186b94750b2)
       '@legendapp/list': 3.7.3(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/auth': 0.1.1(726a85cd20304c896071de50721da3be)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/expo': 0.1.1(5233ead6b17dc99196a0657935c4f718)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/auth': 0.2.0(726a85cd20304c896071de50721da3be)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/expo': 0.2.0(5233ead6b17dc99196a0657935c4f718)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
       diff: 9.0.0
       expo-clipboard: 58.0.4(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-constants: 58.0.16(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
@@ -10648,15 +10648,15 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/node@0.1.1(d9c0c96a1be346cbb091674dbfc1bc8c)':
+  '@slotform/node@0.2.0(d9c0c96a1be346cbb091674dbfc1bc8c)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.19)
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/query': 0.1.1(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
-      '@slotform/screens': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/query': 0.2.0(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/screens': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       hono: 4.13.19
       ws: 8.23.0
       zod: 4.6.7
@@ -10692,15 +10692,15 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/query@0.1.1(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
+  '@slotform/query@0.2.0(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@casl/ability': 7.1.3
       '@orpc/client': 1.16.4
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/react': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/react': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
     optionalDependencies:
       '@orpc/tanstack-query': 1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2)
       '@tanstack/react-query': 5.108.2(@types/react@19.3.0)(react@19.3.0)
@@ -10722,17 +10722,17 @@ snapshots:
       - vite
       - zod
 
-  '@slotform/react-ui@0.1.1(dcb6acb2e8428c28a9e19a234dbf8e02)':
+  '@slotform/react-ui@0.2.0(dcb6acb2e8428c28a9e19a234dbf8e02)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@fontsource-variable/ibm-plex-sans': 5.3.0
       '@fontsource/ibm-plex-mono': 5.3.0
-      '@slotform/auth': 0.1.1(726a85cd20304c896071de50721da3be)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/react': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
-      '@slotform/screens': 0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/auth': 0.2.0(726a85cd20304c896071de50721da3be)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/react': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/screens': 0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@tanstack/react-virtual': 3.14.26(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/d3-selection': 3.0.12
       '@types/d3-zoom': 3.0.9
@@ -10798,10 +10798,10 @@ snapshots:
       - vite
       - vitest
 
-  '@slotform/react@0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
+  '@slotform/react@0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@tanstack/router-generator': 1.168.0(supports-color@8.1.1)
@@ -10815,17 +10815,18 @@ snapshots:
       - utf-8-validate
       - vite
 
-  '@slotform/screens@0.1.1(c7f85a44e4cf317b8cc9cf4f3916c93c)':
+  '@slotform/screens@0.2.0(c7f85a44e4cf317b8cc9cf4f3916c93c)':
     dependencies:
       '@orpc/client': 1.16.4
       '@orpc/server': 1.16.4(ws@8.23.0)
       '@orpc/standard-server-fetch': 1.16.4
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/query': 0.1.1(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
-      '@slotform/react': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
-      '@slotform/ui-core': 0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
-      '@slotform/vite': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/query': 0.2.0(@casl/ability@7.1.3)(@orpc/server@1.16.4(ws@8.23.0))(@orpc/tanstack-query@1.16.4(@orpc/client@1.16.4)(@tanstack/query-core@5.108.2))(@tanstack/react-query@5.108.2(@types/react@19.3.0)(react@19.3.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(clsx@2.1.1)(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(entities@9.0.0)(expo-network@58.0.5(expo@58.0.26)(react@19.3.0))(hono@4.13.19)(marked@18.2.1)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/react': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(@tanstack/router-generator@1.168.0(supports-color@8.1.1))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      '@slotform/ui-core': 0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)
+      '@slotform/vite': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
+      axe-core: 4.14.1
       ws: 8.23.0
     optionalDependencies:
       '@storybook/addon-a11y': 10.6.8(storybook@10.6.8(@types/react@19.3.0)(prettier@3.10.1)(react@19.3.0))
@@ -10858,9 +10859,9 @@ snapshots:
       - vite
       - zod
 
-  '@slotform/typescript-config@0.1.1': {}
+  '@slotform/typescript-config@0.2.0': {}
 
-  '@slotform/ui-core@0.1.1(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)':
+  '@slotform/ui-core@0.2.0(clsx@2.1.1)(entities@9.0.0)(marked@18.2.1)(react@19.3.0)(zod@4.6.7)':
     dependencies:
       class-variance-authority: 0.7.1
       clsx: 2.1.1
@@ -10873,10 +10874,10 @@ snapshots:
     optionalDependencies:
       react: 19.3.0
 
-  '@slotform/vite@0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
+  '@slotform/vite@0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
-      '@slotform/api': 0.1.1(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
-      '@slotform/cli': 0.1.1(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/api': 0.2.0(@orpc/client@1.16.4)(@orpc/server@1.16.4(ws@8.23.0))(drizzle-orm@0.45.4(better-sqlite3@13.2.0)(kysely@0.29.9))(hono@4.13.19)(ts-morph@28.0.0)(zod@4.6.7)
+      '@slotform/cli': 0.2.0(ts-morph@28.0.0)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       vite: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
