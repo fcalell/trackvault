@@ -2,6 +2,7 @@ import { useRead } from "@slotform/query/tanstack-query";
 import { Dock } from "@slotform/react-ui/components/dock";
 import { Shell, type ShellGroup } from "@slotform/react-ui/components/shell";
 import { audioOutput, connectOutput } from "@slotform/react-ui/lib/player";
+import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { orpc } from "../../lib/api.ts";
 import { useJobEffects } from "../../lib/jobs-effects.ts";
@@ -36,8 +37,8 @@ export const Route = createFileRoute("/_app")({
 	component: App,
 });
 
-// The sidebar, a group per job. The Playlists group joins from the data, and Set builder
-// stands at its end; the places with work waiting carry a count.
+// The sidebar: the library's places, then a group per job. The Playlists group joins from
+// the data, and Set builder stands at its end; the places with work waiting carry a count.
 function App() {
 	useLibraryLive();
 	useJobEffects();
@@ -45,20 +46,12 @@ function App() {
 	const waiting =
 		useRead(orpc.attention.counts.read().or(NOTHING_WAITING)) ??
 		NOTHING_WAITING;
+	const places: PlaceSpec[] = [
+		{ label: "All tracks", icon: "Library", route: "/library" },
+		{ label: "Inbox", icon: "Inbox", route: "/inbox", count: waiting.inbox },
+		{ label: "Stats", icon: "ChartColumn", route: "/stats" },
+	];
 	const groups: ShellGroup[] = [
-		{
-			label: "Library",
-			places: [
-				{ label: "All tracks", icon: "Library", route: "/library" },
-				{
-					label: "Inbox",
-					icon: "Inbox",
-					route: "/inbox",
-					count: waiting.inbox,
-				},
-				{ label: "Stats", icon: "ChartColumn", route: "/stats" },
-			],
-		},
 		{
 			label: "Playlists",
 			places: playlists.at((each) => [
@@ -120,7 +113,7 @@ function App() {
 		},
 	];
 	return (
-		<Shell places={[]} groups={groups} foot={<Dock />}>
+		<Shell places={places} groups={groups} foot={<Dock />}>
 			<Outlet />
 		</Shell>
 	);
