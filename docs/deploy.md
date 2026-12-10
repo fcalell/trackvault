@@ -211,9 +211,7 @@ with `DB_FILE` (a scratch database), `AUTH_SECRET`, `APP_URL`, `PORT` and `HOST`
 of ours on the path: the migrations applied to the empty database, every service started, it
 listened on the given port, served `/` and a deep link, answered the RPC, signed the owner in with
 an emailed code (printed in the log), scanned a file through the worker thread, took a backup
-(the check worker), minted a device key and a signed media address and served the file with a
-Range request from it, accepted the phone's `trackvault://` origin on the auth routes and refused
-another, stopped on SIGTERM, and refused to start with the env vars missing. With a 50,000-track
+(the check worker), minted a device key and served a file with a Range request, stopped on SIGTERM, and refused to start with the env vars missing. With a 50,000-track
 database the daily backup ran by itself after start. Offsite upload, a multipart encrypted upload,
 and `restore-offsite` into an empty directory (files identical to the originals) ran against a
 local S3 stand-in (moto), not a real provider. Not run here: systemd, Caddy, Docker, a real

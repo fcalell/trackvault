@@ -1,7 +1,8 @@
-import { useMutation, useRead } from "@slotform/query/tanstack-query";
+import { useMutation } from "@slotform/query/tanstack-query";
 import { Input } from "@slotform/react-ui/components/input";
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import type { PlaceSpec } from "@slotform/ui-core/descriptors";
+import type { Selection } from "@slotform/ui-core/read";
 import { skipToken } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { AppRouter } from "../../../.slotform/worker";
@@ -39,62 +40,50 @@ export function pathsOf(
 // The sidebar's Playlists group: the place that manages the tree, then the tree itself
 // (a folder is a branch that folds its playlists). A manual playlist takes tracks
 // dragged onto it.
-export function usePlaylistPlaces(): PlaceSpec<PlaylistSource>[] {
-	const tree = useRead(orpc.playlists.tree.read().or([])) ?? [];
+export function usePlaylistPlaces(): Selection<PlaceSpec<PlaylistSource>[]> {
 	const add = useMutation(orpc.playlists.add.mutationOptions());
-	const byParent = new Map<string | null, PlaylistNode[]>();
-	for (const node of tree) {
-		const list = byParent.get(node.parentId) ?? [];
-		list.push(node);
-		byParent.set(node.parentId, list);
-	}
-	const placeOf = (
-		node: PlaylistNode,
-		group?: string,
-	): PlaceSpec<PlaylistSource> => {
-		const base = {
-			label: node.name,
-			...(group ? { group } : {}),
-		};
-		if (node.kind === "folder")
-			return {
-				...base,
-				icon: "Folder",
-				route: `#${node.id}`,
-				children: (byParent.get(node.id) ?? []).map((child) => placeOf(child)),
-			};
-		return {
-			...base,
-			icon: node.kind === "smart" ? "WandSparkles" : "ListMusic",
-			route: `/playlists/${node.id}`,
-			...(node.kind === "manual"
+	return orpc.playlists.tree.read().at((tree) => {
+		const byParent = new Map<string | null, PlaylistNode[]>();
+		for (const node of tree) {
+			const list = byParent.get(node.parentId) ?? [];
+			list.push(node);
+			byParent.set(node.parentId, list);
+		}
+		const placeOf = (node: PlaylistNode): PlaceSpec<PlaylistSource> =>
+			node.kind === "folder"
 				? {
-						drop: {
-							accepts: "track",
-							label: `Add to ${node.name}`,
-							onDrop: async (drag) =>
-								namedBatch(
-									await add.mutateAsync({
-										playlistId: node.id,
-										tracks: drag.picked,
-									}),
-									`Added to ${node.name}`,
-									`They are already in ${node.name}`,
-								),
-						},
+						label: node.name,
+						icon: "Folder",
+						route: `#${node.id}`,
+						children: (byParent.get(node.id) ?? []).map(placeOf),
 					}
-				: {}),
-		};
-	};
-	return [
-		{
-			label: "All playlists",
-			icon: "ListMusic",
-			route: "/playlists",
-			group: "Playlists",
-		},
-		...(byParent.get(null) ?? []).map((node) => placeOf(node, "Playlists")),
-	];
+				: {
+						label: node.name,
+						icon: node.kind === "smart" ? "WandSparkles" : "ListMusic",
+						route: `/playlists/${node.id}`,
+						...(node.kind === "manual"
+							? {
+									drop: {
+										accepts: "track",
+										label: `Add to ${node.name}`,
+										onDrop: async (drag) =>
+											namedBatch(
+												await add.mutateAsync({
+													playlistId: node.id,
+													tracks: drag.picked,
+												}),
+												`Added to ${node.name}`,
+												`They are already in ${node.name}`,
+											),
+									},
+								}
+							: {}),
+					};
+		return [
+			{ label: "All playlists", icon: "ListMusic", route: "/playlists" },
+			...(byParent.get(null) ?? []).map(placeOf),
+		];
+	});
 }
 
 // The rule a smart-playlist form has made, as its `after` is given it.

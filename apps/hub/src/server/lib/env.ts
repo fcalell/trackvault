@@ -17,5 +17,3 @@ export const dbFile = (env: unknown): string => envVar(env, "DB_FILE");
 // The folder beside the database, where the hub keeps what is not in it
 // (waveforms, covers, sync blobs, uploads, the ffmpeg wrapper).
 export const dataDir = (env: unknown): string => dirname(dbFile(env));
-
-export const authSecret = (env: unknown): string => envVar(env, "AUTH_SECRET");

@@ -58,10 +58,6 @@ apps/hub/            the Slotform app (node target, sqlite, auth, api, vite, rea
   scripts/fake-slskd.ts   a tiny slskd stand-in (search, transfers, downloads) to run the Soulseek flow without slskd
   src/bin/restore.ts, src/bin/restore-offsite.ts   (every src/bin/*.ts is a tool `slotform build` bundles to dist/server/bin/<name>.mjs) restore the database from a local backup, or rebuild database and library from the bucket (hub stopped; see docs/deploy.md; built to dist/server/bin/restore*.mjs)
   scripts/seed-bench.ts   50k synthetic tracks; scripts/bench-queries.ts times the library queries (DB_FILE=... node scripts/bench-queries.ts [--plan]); scripts/bench-jobs.ts times the R1 jobs; scripts/bench-sync.ts times the manifest, a 50k Rekordbox import and the export; scripts/bench-r4.ts times the stats panels and set suggestions; scripts/verify-r4.ts runs auto-tag, art, analysis and the set builder end to end with mocked providers (DB_FILE=<migrated scratch copy>)
-apps/phone/          the phone app: a client-only Slotform Expo app of the hub (`nativeUi({ server: "../hub" })`: no backend, no schema, the
-                     hub's `AppRouter` from `.slotform/server`); signs in by email code (traded for a device key) or a pasted key;
-                     library, playlists, next-track suggestions, inbox, wishlist, jobs, and audio (`expo-audio` through the dock,
-                     files and covers by signed `media.urls`)
 apps/agent/          the device agent (plain Node, run from source): local copy, folder upload, Rekordbox bridge; speaks /sync;
                      its `HubRouter` type is the hub's emitted declaration (`.slotform/types`), so hub checks first
 docs/deploy.md, deploy/   running the hub on the homelab from the built bundle (node 24 only on the box): systemd unit, Caddyfile, Dockerfile + compose, env, backups and restore

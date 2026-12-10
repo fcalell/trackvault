@@ -7,7 +7,6 @@ import { isUnderRoot, safeJoin } from "@trackvault/core/paths";
 import { files, inboxItems } from "../../schema/index.ts";
 import { artSize, thumbnail } from "../lib/art.ts";
 import type { Db } from "../lib/db.ts";
-import { verifyMediaToken } from "../lib/media-token.ts";
 import { peaksPath } from "../lib/peaks.ts";
 import { parseRange } from "../lib/range.ts";
 import { readSettings } from "../lib/settings.ts";
@@ -90,14 +89,7 @@ async function serve(
 		return plain(405, "Method not allowed");
 	const url = new URL(request.url);
 	const path = decodeURIComponent(url.pathname.slice("/media/".length));
-	// A signed address (`?t=`, minted by `media.url`) opens its own track without a
-	// session; anything else needs the session the cookie or bearer key holds.
-	const owner = path.split("/")[0] ?? "";
-	if (
-		!verifyMediaToken(env, owner, url.searchParams.get("t")) &&
-		!(await signedIn(request))
-	)
-		return plain(401, "Sign in first");
+	if (!(await signedIn(request))) return plain(401, "Sign in first");
 	if (path.endsWith("/peaks"))
 		return servePeaks(env, request, path.slice(0, -6));
 	if (path.endsWith("/art"))

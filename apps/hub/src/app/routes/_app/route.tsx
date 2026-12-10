@@ -2,7 +2,6 @@ import { useRead } from "@slotform/query/tanstack-query";
 import { Dock } from "@slotform/react-ui/components/dock";
 import { Shell, type ShellGroup } from "@slotform/react-ui/components/shell";
 import { audioOutput, connectOutput } from "@slotform/react-ui/lib/player";
-import type { PlaceSpec } from "@slotform/ui-core/descriptors";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { orpc } from "../../lib/api.ts";
 import { useJobEffects } from "../../lib/jobs-effects.ts";
@@ -37,31 +36,8 @@ export const Route = createFileRoute("/_app")({
 	component: App,
 });
 
-// The sidebar, group by job. The Playlists group joins from the data, and Set builder
+// The sidebar, a group per job. The Playlists group joins from the data, and Set builder
 // stands at its end; the places with work waiting carry a count.
-const place = (
-	label: string,
-	icon: PlaceSpec["icon"],
-	route: string,
-	group: string,
-	waiting = 0,
-): PlaceSpec => ({
-	label,
-	icon,
-	route,
-	group,
-	...(waiting > 0 ? { count: waiting } : {}),
-});
-
-const GROUPS: ShellGroup[] = [
-	{ label: "Library", icon: "Library" },
-	{ label: "Playlists", icon: "ListMusic" },
-	{ label: "Get music", icon: "Download" },
-	{ label: "Clean up", icon: "Brush" },
-	{ label: "Tags", icon: "Tags" },
-	{ label: "System", icon: "Server" },
-];
-
 function App() {
 	useLibraryLive();
 	useJobEffects();
@@ -69,44 +45,82 @@ function App() {
 	const waiting =
 		useRead(orpc.attention.counts.read().or(NOTHING_WAITING)) ??
 		NOTHING_WAITING;
-	const places = [
-		place("All tracks", "Library", "/library", "Library"),
-		place("Inbox", "Inbox", "/inbox", "Library", waiting.inbox),
-		place("Stats", "ChartColumn", "/stats", "Library"),
-		...playlists,
-		place("Set builder", "ListOrdered", "/sets", "Playlists"),
-		place("Soulseek", "Search", "/soulseek", "Get music"),
-		place("Wishlist", "Star", "/wishlist", "Get music"),
-		place("Downloads", "Download", "/downloads", "Get music"),
-		place("Issues", "TriangleAlert", "/issues", "Clean up"),
-		place("Duplicates", "Copy", "/duplicates", "Clean up", waiting.duplicates),
-		place("Organiser", "FolderTree", "/organiser", "Clean up"),
-		place("Rules", "WandSparkles", "/rules", "Clean up"),
-		place(
-			"Auto-tag review",
-			"ClipboardCheck",
-			"/auto-tag-review",
-			"Clean up",
-			waiting.review,
-		),
-		place("Genres", "Music", "/genres", "Tags"),
-		place("Aliases", "Replace", "/aliases", "Tags"),
-		place("Tags", "Tags", "/tags", "Tags"),
-		place(
-			"Devices",
-			"MonitorSmartphone",
-			"/devices",
-			"System",
-			waiting.conflicts,
-		),
-		place("Jobs", "ListChecks", "/jobs", "System"),
-		place("History", "History", "/history", "System"),
-		place("Quarantine", "Archive", "/quarantine", "System"),
-		place("Backups", "DatabaseBackup", "/backups", "System"),
-		place("Settings", "Settings", "/settings", "System"),
+	const groups: ShellGroup[] = [
+		{
+			label: "Library",
+			places: [
+				{ label: "All tracks", icon: "Library", route: "/library" },
+				{
+					label: "Inbox",
+					icon: "Inbox",
+					route: "/inbox",
+					count: waiting.inbox,
+				},
+				{ label: "Stats", icon: "ChartColumn", route: "/stats" },
+			],
+		},
+		{
+			label: "Playlists",
+			places: playlists.at((each) => [
+				...each,
+				{ label: "Set builder", icon: "ListOrdered", route: "/sets" },
+			]),
+		},
+		{
+			label: "Get music",
+			places: [
+				{ label: "Soulseek", icon: "Search", route: "/soulseek" },
+				{ label: "Wishlist", icon: "Star", route: "/wishlist" },
+				{ label: "Downloads", icon: "Download", route: "/downloads" },
+			],
+		},
+		{
+			label: "Clean up",
+			places: [
+				{ label: "Issues", icon: "TriangleAlert", route: "/issues" },
+				{
+					label: "Duplicates",
+					icon: "Copy",
+					route: "/duplicates",
+					count: waiting.duplicates,
+				},
+				{ label: "Organiser", icon: "FolderTree", route: "/organiser" },
+				{ label: "Rules", icon: "WandSparkles", route: "/rules" },
+				{
+					label: "Auto-tag review",
+					icon: "ClipboardCheck",
+					route: "/auto-tag-review",
+					count: waiting.review,
+				},
+			],
+		},
+		{
+			label: "Tags",
+			places: [
+				{ label: "Genres", icon: "Music", route: "/genres" },
+				{ label: "Aliases", icon: "Replace", route: "/aliases" },
+				{ label: "Tags", icon: "Tags", route: "/tags" },
+			],
+		},
+		{
+			label: "System",
+			places: [
+				{
+					label: "Devices",
+					icon: "MonitorSmartphone",
+					route: "/devices",
+					count: waiting.conflicts,
+				},
+				{ label: "Jobs", icon: "ListChecks", route: "/jobs" },
+				{ label: "History", icon: "History", route: "/history" },
+				{ label: "Quarantine", icon: "Archive", route: "/quarantine" },
+				{ label: "Backups", icon: "DatabaseBackup", route: "/backups" },
+				{ label: "Settings", icon: "Settings", route: "/settings" },
+			],
+		},
 	];
 	return (
-		<Shell places={places} groups={GROUPS} foot={<Dock />}>
+		<Shell places={[]} groups={groups} foot={<Dock />}>
 			<Outlet />
 		</Shell>
 	);

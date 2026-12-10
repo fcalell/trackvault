@@ -27,7 +27,6 @@ IDs: **K** is Slotform, **T** is TrackVault. The goal for Slotform is that it st
 | Player words | Stay in `Words`, worded neutrally (`playFailed` and the rest). No plugin-owned words. |
 | Player fields | Delete `Track.headers` and `Track.markers`/`Marker` now; re-add neutral marks when cues land. Rename `artwork` to `image`. `meta` is already `line`, which stays. |
 | `server` option | Moves from `nativeUi` to plugin-api, for web and native. plugin-auth exposes "this server has auth" through a slot. |
-| Phone Table | The phone's Table has `choose` with ids. `Picked` and the row `act`, `more` and `drop` slots are marked web-only in the roster, like `drag`. |
 | Optional mark | A field-commit form marks nothing (no "Optional", no "Required"). |
 | Empty precedence | A Pane with no `empty` of its own lets its Sections draw their own. |
 | Section `read` | Dropped from a Section with `items`. A real second read is held by the Pane or an enclosing Section. |
@@ -272,11 +271,10 @@ IDs: **K** is Slotform, **T** is TrackVault. The goal for Slotform is that it st
   - no score over an empty set.
 
 ### T7 Adopting Slotform
-- **T7.1** `<Shell foot={<Dock />}>` in the hub and the phone, with the outputs injected and the `artwork` rename (`ui/track.ts`, phone `lib/play.ts`).
-- **T7.2** The phone adds `expo-audio` and its config plugin itself and imports `@slotform/native-ui/audio/expo`. The `link:` into Slotform's `apps/phone/node_modules/expo-audio` goes.
-- **T7.3** The phone's `server` moves to `api({ server })`. The screens test's `table-pane` check (K1.1) passes on the hub: aliases, devices/conflicts, genres, history/$batchId, import/$importId, inbox/$itemId, organiser, playlists/$playlistId, quarantine, review, rules and wishlist/$wantId. A list page's Pane takes `wide`; a record Pane stands beside a wide list and draws rows in place of a Table.
-- **T7.4** `pnpm check` is green in both repos, with `tsc -b --force` in `apps/hub` and `apps/phone`, because plain `tsc -b` passes on a stale cache after a Slotform rebuild. `slotform screens test` passes on every changed screen.
-- **T7.5** The row vocabulary is put right. A sentence is a row's `line`, a fact is a badge: devices' "47,900 files in the replica, 310 waiting", duplicates' "Keeper: kept higher bitrate…", genres' "Closest: …", the wishlist's "Wants a better copy" and candidates' "Another version in the library" move out of the badges. The joined `·` strings split (candidates' Peer and Why, inbox's overline, import's `match · NN%`). Raw `darwin` and `win32` (`devices.tsx:57`) become words.
+- **T7.1** `<Shell foot={<Dock />}>` in the hub, with the outputs injected and the `artwork` rename (`ui/track.ts`).
+- **T7.2** The screens test's `table-pane` check (K1.1) passes on the hub: aliases, devices/conflicts, genres, history/$batchId, import/$importId, inbox/$itemId, organiser, playlists/$playlistId, quarantine, review, rules and wishlist/$wantId. A list page's Pane takes `wide`; a record Pane stands beside a wide list and draws rows in place of a Table.
+- **T7.3** `pnpm check` is green in both repos, with `tsc -b --force` in `apps/hub`, because plain `tsc -b` passes on a stale cache after a Slotform rebuild. `slotform screens test` passes on every changed screen.
+- **T7.4** The row vocabulary is put right. A sentence is a row's `line`, a fact is a badge: devices' "47,900 files in the replica, 310 waiting", duplicates' "Keeper: kept higher bitrate…", genres' "Closest: …", the wishlist's "Wants a better copy" and candidates' "Another version in the library" move out of the badges. The joined `·` strings split (candidates' Peer and Why, inbox's overline, import's `match · NN%`). Raw `darwin` and `win32` (`devices.tsx:57`) become words.
 
 ### Analysis (T2.2)
 - **A1 Spike.** Run essentia.js in a Node worker thread (`new Worker(new URL(...))`, bundled by `slotform build`). Feed it ffmpeg-decoded PCM at 44.1 kHz mono over the window set on Settings, Analysis: 60 s by default, or 120 s, or the whole track. Use `RhythmExtractor2013` for BPM, with the beat positions kept for a later grid, and `KeyExtractor` with the `edma` profile for key. Measure time and memory per track on the homelab's CPU class.
@@ -312,7 +310,7 @@ Each workstream:
 A read-only check of the hand-written `useSyncExternalStore` sites, web and native. A helper of about 15 lines in ui-core is proposed only if at least 5 share a shape.
 
 ### Phase 2: TrackVault, once phase 1 is on Slotform's master (linked, no pins)
-1. **T-adopt** (one agent, first): T7.1–T7.3, T7.5, T1.1, T1.2, T1.3. Everything else builds on the shared row and figures.
+1. **T-adopt** (one agent, first): T7.1, T7.2, T7.4, T1.1, T1.2, T1.3. Everything else builds on the shared row and figures.
 2. Parallel, by flow, each owning its routes and `lib/` files:
    - **T-library:** T2.1, T2.3–T2.9.
    - **T-acquire:** T3.1–T3.6.

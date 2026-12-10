@@ -2,7 +2,7 @@ import { useMutation, useRead } from "@slotform/query/tanstack-query";
 import { Card } from "@slotform/react-ui/components/card";
 import { Form } from "@slotform/react-ui/components/form";
 import { Pane } from "@slotform/react-ui/components/pane";
-import { Picker } from "@slotform/react-ui/components/picker";
+import { PickerList } from "@slotform/react-ui/components/picker-list";
 import { type Row, Section } from "@slotform/react-ui/components/section";
 import { Text } from "@slotform/react-ui/components/text";
 import { Waveform } from "@slotform/react-ui/components/waveform";
@@ -333,8 +333,7 @@ export function TrackRecord({ id }: { id: string }) {
 			/>
 			<Section title="Tags" read={assigned}>
 				<Card>
-					<Picker
-						fit="list"
+					<PickerList
 						label="Tags"
 						items={everyTag}
 						option={{ value: (row) => row.name, label: (row) => row.name }}

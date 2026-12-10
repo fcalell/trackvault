@@ -322,7 +322,7 @@ Each phase ends in a usable app at 50k tracks within budget.
 7. Stats.
 
 **R5 — Reach**
-1. Phone app.
+1. Phone app (not built until Slotform has a native UI again).
 2. Backups and retention.
 3. S3/R2 file store.
 4. USB/CDJ export (research).
@@ -361,13 +361,7 @@ Gaps found building R3:
 Gaps found building R4:
 - `scripts/seed-bench.ts` had gone stale against R3's `tracks.codec` (a hub script, not Slotform): fixed in R4, which also gives the seed plays and loudness.
 
-Gaps found building R5 (phone), still open:
-- The workspace has no `overrides`: the web and the phone each list their own `react` (the phone pins the React Native renderer's), and every `@slotform/*` package resolves to one copy from npm (`pnpm install` fails the peer check otherwise).
-- `tsc` on the phone needs `allowImportingTsExtensions` because the hub's declaration references `@trackvault/core` sources by `.ts` path.
-- The phone screens were type-checked and linted only: no emulator is available here (`phone-render.md`, `phone-capture.md` need one), so nothing has been drawn or run, the dock, the lock screen and the sign-in included.
-
 Gaps found moving to Slotform 0.1.1, still open:
-- The phone does not bundle: `@slotform/auth/expo` imports `@react-native-google-signin/google-signin` and `expo-apple-authentication` dynamically, and Metro resolves every import reachable from the entry, so `expo export` fails without both optional peers. Slotform moves the native helpers to `@slotform/auth/expo/google` and `/expo/apple`.
 - At 1920 the Shell's column draws its switcher region empty when the app has no switcher, and the screens rule `align-dead` fails every hub screen on it (`plugins/react-ui/src/ui/components/shell/index.tsx`, `SWITCHER_REGION`).
 - A track title in a row with a leading checkbox and an end group is clamped with an ellipsis, so the mix name is lost (library and auto-tag-review at 320, inbox at 1920).
 

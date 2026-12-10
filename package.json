@@ -16,6 +16,6 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.8",
-		"@slotform/biome-config": "^0.2.0"
+		"@slotform/biome-config": "^0.3.0"
 	}
 }
